@@ -13,6 +13,7 @@ Supabase free tier, reached directly through its REST API.
 |---|---|
 | `index.html` | The single page |
 | `css/style.css` | Styles |
+| `css/a11y.css`, `js/a11y.js` | Accessibility menu and its display preferences (saved in `localStorage` key `gather_a11y`) |
 | `js/config.js` | Supabase URL + anon key (empty = demo mode) |
 | `js/data.js` | Data layer: loads events, submits private events (Supabase or demo) |
 | `js/dates.js`, `js/app.js` | Date helpers, UI and routing |
