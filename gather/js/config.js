@@ -4,4 +4,6 @@
 window.GATHER_CONFIG = {
   SUPABASE_URL: "",
   SUPABASE_ANON_KEY: "",
+  // Shown publicly in the accessibility statement (#/accessibility). Fill in before launch.
+  A11Y_CONTACT: { name: "", phone: "", email: "" },
 };

@@ -7,31 +7,39 @@
   <meta name="description" content="כל אירועי התרבות והפנאי בירושלים במקום אחד – ברשימה או על המפה.">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/a11y.css">
+  <script src="js/a11y.js"></script>
 </head>
 <body>
+  <a href="#app" class="skip-link">דילוג לתוכן הראשי</a>
+  <button type="button" id="a11y-open" class="a11y-open" aria-haspopup="dialog">נגישות</button>
+
   <header class="topbar">
     <a href="#/" class="logo">Gather<span>ירושלים</span></a>
     <a href="#/post" class="btn btn-ghost">+ פרסום אירוע</a>
   </header>
 
-  <main id="app">
+  <main id="app" tabindex="-1">
     <!-- Main screen: filter + list/map -->
     <section id="screen-main" class="screen">
+      <h1 class="sr-only" tabindex="-1">אירועים בירושלים</h1>
+      <p id="greeting" class="greeting"></p>
       <div class="controls">
-        <div class="chips" role="tablist" aria-label="סינון לפי תאריך">
+        <div class="chips" role="group" aria-label="סינון לפי תאריך">
           <button class="chip" data-filter="today">היום</button>
           <button class="chip" data-filter="week">השבוע</button>
           <button class="chip" data-filter="weekend">סוף השבוע</button>
           <button class="chip" data-filter="upcoming">כל הקרובים</button>
         </div>
-        <div class="toggle" role="tablist" aria-label="תצוגה">
+        <div class="toggle" role="group" aria-label="תצוגה">
           <button class="toggle-btn" data-view="list">רשימה</button>
           <button class="toggle-btn" data-view="map">מפה</button>
         </div>
       </div>
       <p id="notice" class="notice" hidden></p>
+      <p id="results-status" class="sr-only" role="status"></p>
       <div id="list" class="list"></div>
-      <div id="map" class="map" hidden></div>
+      <div id="map" class="map" role="region" aria-label="מפת האירועים. אותם אירועים מופיעים גם בתצוגת הרשימה." hidden></div>
     </section>
 
     <!-- Event page -->
@@ -39,10 +47,11 @@
 
     <!-- Private posting form -->
     <section id="screen-post" class="screen" hidden>
-      <a href="#/" class="back">→ חזרה</a>
-      <h1>פרסום אירוע פרטי</h1>
+      <a href="#/" class="back"><span aria-hidden="true">→</span> חזרה</a>
+      <h1 tabindex="-1">פרסום אירוע פרטי</h1>
       <p class="muted">מוכרים בחצר? מעבירים סדנה בבית? ג'אם בסלון? ספרו לנו. האירוע יפורסם לאחר אישור הצוות.</p>
       <form id="post-form" novalidate>
+        <p class="muted">שדות המסומנים ב-* הם שדות חובה.</p>
         <label>שם האירוע *<input name="title" required maxlength="120"></label>
         <div class="row">
           <label>תאריך *<input type="date" name="date" required></label>
@@ -51,9 +60,12 @@
         </div>
         <label>כתובת או מקום *<input name="address" list="venue-list" required maxlength="160" placeholder="לדוגמה: רחוב הגפן 5, נחלאות"></label>
         <datalist id="venue-list"></datalist>
-        <div class="field">
-          <span>סמנו את המיקום על המפה *</span>
-          <div id="pick-map" class="pick-map"></div>
+        <div class="field" role="group" aria-labelledby="pick-label" aria-describedby="pick-help">
+          <span id="pick-label">סמנו את המיקום על המפה *</span>
+          <small id="pick-help" class="warn">אפשר ללחוץ על המפה. עם מקלדת: הזיזו את המפה בחצים, קרבו או הרחיקו עם + ו-−, ולחצו על הכפתור שמתחתיה. בחירת מקום מוכר בשדה הקודם מסמנת אותו אוטומטית.</small>
+          <div id="pick-map" class="pick-map" role="region" aria-label="מפה לבחירת מיקום האירוע"></div>
+          <button type="button" id="pick-center" class="btn btn-ghost">סימון הנקודה שבמרכז המפה</button>
+          <p id="pick-status" class="pick-status" role="status"></p>
           <small class="warn">⚠️ הנקודה שתסמנו תוצג לכולם. אם זה בית פרטי, אפשר לסמן את קצה הרחוב במקום את הבית עצמו.</small>
         </div>
         <label>תיאור קצר *<textarea name="description" required maxlength="600" rows="4"></textarea></label>
@@ -67,14 +79,75 @@
           <label>קישור לתשלום (Bit / PayBox)<input type="url" name="payment_link" placeholder="https://"></label>
         </div>
         <label>טלפון או אימייל ליצירת קשר (לא יוצג באתר) *<input name="contact" required maxlength="120"></label>
-        <p id="form-error" class="error" hidden></p>
+        <p id="form-error" class="error" role="alert" hidden></p>
         <button type="submit" class="btn btn-primary">שליחה לאישור</button>
       </form>
       <div id="post-done" class="done" hidden></div>
     </section>
+
+    <!-- Accessibility statement. Keep it true: update it when accessibility changes. -->
+    <section id="screen-accessibility" class="screen statement" hidden>
+      <a href="#/" class="back"><span aria-hidden="true">→</span> חזרה</a>
+      <h1 tabindex="-1">הצהרת נגישות</h1>
+      <p>אנחנו רוצים שכל אחת ואחד יוכלו למצוא אירועים בירושלים ולפרסם אירועים, גם אנשים עם מוגבלות. Gather הוא פרויקט קורס.</p>
+
+      <h2>איך הונגש האתר</h2>
+      <p>ההתאמות נעשו לפי עקרונות תקן ישראלי 5568 והנחיות WCAG 2.0, והיעד שלנו הוא רמה AA. האתר לא נבדק על ידי מומחי נגישות ולא נבדק עם קורא מסך, ולכן איננו מצהירים על עמידה מלאה בתקן.</p>
+      <ul>
+        <li>נוספה תמיכה במקלדת: קישור דילוג לתוכן, סימון ברור של הרכיב שבפוקוס, מעבר לכותרת כשמחליפים מסך, פתיחת אירועים מהמפה וסימון מיקום בטופס הפרסום.</li>
+        <li>לסמני האירועים ולכפתורי המפה יש שמות לקוראי מסך. מספר תוצאות הסינון ושגיאות בטופס מוגדרים להקראה.</li>
+        <li>בטופס הפרסום, שגיאות מקושרות לשדות, והפוקוס עובר לשדה הראשון שצריך לתקן.</li>
+        <li>אפשר להתאים את גודל הטקסט, הניגודיות, הדגשת הקישורים וריווח הטקסט.</li>
+      </ul>
+
+      <h2>איך משתמשים</h2>
+      <ul>
+        <li>מקש Tab עובר לרכיב הבא, Shift+Tab חוזר לקודם, ו-Enter מפעיל קישור או כפתור. הקישור הראשון בדף מדלג לתוכן הראשי.</li>
+        <li>הכפתור "נגישות" בפינה השמאלית התחתונה פותח את הגדרות התצוגה. ההגדרות נשמרות בדפדפן הזה בלבד. מקש Escape סוגר את החלון.</li>
+        <li>כשהמפה בפוקוס, מקשי החיצים מזיזים אותה, והמקשים + ו-− מקרבים ומרחיקים. בטופס הפרסום מזיזים את המפה עד שהמיקום נמצא מתחת לסימן הפלוס, ואז בוחרים "סימון הנקודה שבמרכז המפה". בחירת מקום מוכר בשדה הכתובת מסמנת אותו אוטומטית.</li>
+      </ul>
+
+      <h2>מה עדיין לא נגיש, ומה אפשר לעשות במקום</h2>
+      <ul>
+        <li>תמונת המפה, שמגיעה מ-OpenStreetMap, אינה נגישה לקוראי מסך, והגדרת הניגודיות לא משנה את צבעיה. כל האירועים מופיעים גם בתצוגת "רשימה", והכתובת, אם פורסמה, מופיעה בדף האירוע.</li>
+        <li>סימון של כתובת שאינה ברשימת המקומות המוכרים דורש לראות את המפה. אפשר לבחור מקום מוכר קרוב ולכתוב את הכתובת המדויקת בתיאור, או לפנות אלינו.</li>
+        <li>המסגרות של שדות הטופס בהירות, ויכול להיות קשה להבחין בהן. ההגדרה "ניגודיות גבוהה" מדגישה אותן.</li>
+        <li>הכפתור "נגישות" עשוי להסתיר חלק קטן מהתוכן, במיוחד בטקסט מוגדל. גלילה מזיזה את התוכן מאחוריו.</li>
+        <li>קישורים למקור האירוע, לתשלום ולניווט מובילים לאתרים חיצוניים, ואין לנו שליטה על הנגישות שלהם. אפשר לפנות אלינו כדי לקבל את המידע בדרך אחרת.</li>
+      </ul>
+
+      <h2>נתקלתם בבעיית נגישות?</h2>
+      <p>כתבו לנו באיזה מסך הייתם, מה ניסיתם לעשות ובאיזה דפדפן או טכנולוגיה מסייעת השתמשתם.</p>
+      <div id="a11y-contact"><p>פרטי הקשר לפניות נגישות עדיין לא פורסמו. הם יתווספו כאן לפני השקת האתר.</p></div>
+
+      <p class="muted">ההצהרה עודכנה ב-29 בנובמבר 2026.</p>
+    </section>
   </main>
 
-  <footer class="footer">Gather · פרויקט קורס · <a href="#/post">יש לכם אירוע?</a></footer>
+  <footer class="footer">Gather · פרויקט קורס · <a href="#/post">יש לכם אירוע?</a> · <a href="#/accessibility">הצהרת נגישות</a></footer>
+
+  <dialog id="a11y-dialog" class="a11y-dialog" aria-labelledby="a11y-title">
+    <h2 id="a11y-title">הגדרות נגישות</h2>
+    <fieldset>
+      <legend>גודל טקסט</legend>
+      <label><input type="radio" name="a11y-text" value="100"> רגיל (100%)</label>
+      <label><input type="radio" name="a11y-text" value="125"> גדול (125%)</label>
+      <label><input type="radio" name="a11y-text" value="150"> גדול מאוד (150%)</label>
+      <label><input type="radio" name="a11y-text" value="200"> כפול (200%)</label>
+    </fieldset>
+    <fieldset>
+      <legend>תצוגה</legend>
+      <label><input type="checkbox" data-a11y="contrast"> ניגודיות גבוהה</label>
+      <label><input type="checkbox" data-a11y="links"> הדגשת קישורים</label>
+      <label><input type="checkbox" data-a11y="spacing"> ריווח טקסט מוגדל</label>
+    </fieldset>
+    <p class="muted">ההגדרות נשמרות בדפדפן הזה בלבד.</p>
+    <div class="a11y-actions">
+      <button type="button" id="a11y-close" class="btn btn-primary">סגירה</button>
+      <button type="button" id="a11y-reset" class="btn btn-ghost">איפוס ההגדרות</button>
+    </div>
+    <p id="a11y-status" role="status"></p>
+  </dialog>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script src="js/config.js"></script>
