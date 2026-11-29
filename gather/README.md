@@ -45,6 +45,12 @@ The mode is chosen by `js/config.js`:
 
 Demo mode needs no account and is fine for development and presentations.
 
+## Accessibility statement
+
+The public statement is at `#/accessibility` (text in `index.html`). Before launch, fill in
+`A11Y_CONTACT` in `js/config.js`: it is shown publicly there. Whenever a change affects
+accessibility, update the statement so that it stays true.
+
 ## Supabase setup
 
 1. Create a free project at [supabase.com](https://supabase.com).

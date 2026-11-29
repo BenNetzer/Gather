@@ -113,3 +113,8 @@ html:is([data-a11y-text="150"], [data-a11y-text="200"])
 .a11y-spacing body { line-height: 1.8; word-spacing: .16em; }
 .a11y-spacing :is(h1, h2, h3, .card-title) { line-height: 1.6; }
 .a11y-spacing .leaflet-container { line-height: 1.5; word-spacing: normal; }
+
+/* Accessibility statement */
+.statement { max-width: 65ch; }
+.statement h2 { margin: 24px 0 8px; font-size: 1.25rem; }
+.statement li { margin-bottom: 6px; }
