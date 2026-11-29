@@ -406,6 +406,9 @@
       resetPostForm();
       show("screen-post");
       ensurePickMap();
+    } else if (h === "#/accessibility") {
+      document.title = "הצהרת נגישות – Gather";
+      show("screen-accessibility");
     } else {
       show("screen-main");
       renderMain();
@@ -417,6 +420,16 @@
     route();
     const heading = $(".screen:not([hidden]) h1");
     if (heading) heading.focus({ preventScroll: true });
+  }
+
+  // ---------- accessibility statement ----------
+  // Contact details come from config.js; without them the placeholder in index.html stays.
+  function renderA11yContact() {
+    const c = (window.GATHER_CONFIG || {}).A11Y_CONTACT || {};
+    const rows = [["שם", c.name], ["טלפון", c.phone], ["אימייל", c.email]].filter((r) => r[1]);
+    if (!rows.length) return;
+    $("#a11y-contact").innerHTML =
+      `<ul>${rows.map(([label, value]) => `<li>${label}: <bdi>${esc(value)}</bdi></li>`).join("")}</ul>`;
   }
 
   // ---------- greeting ----------
@@ -453,6 +466,7 @@
       renderMain();
     }));
     window.addEventListener("hashchange", onNavigate);
+    renderA11yContact();
 
     $("#list").innerHTML = '<p class="muted loading">טוען אירועים…</p>';
     try {
