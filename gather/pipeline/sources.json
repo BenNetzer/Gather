@@ -5,41 +5,209 @@
     "enabled": true,
     "url": "https://jer-cin.org.il/he/article/4285",
     "url_pattern": "https://jer-cin.org.il/he/article/4285?date={YYYY-MM-DD}",
+    "days_ahead": 7,
+    "trim": [
+      {
+        "from": "^(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת) \\| \\d{1,2}\\.\\d{1,2}\\.\\d{2}$",
+        "to": "^לתכנית החודשית"
+      }
+    ],
     "default_venue": "סינמטק ירושלים",
-    "checked": "2026-11-15",
-    "notes": "Public, no login. Server-rendered day view: one day per page, items show title, DD.MM.YY date, HH:MM time and hall (סינמטק 1/2/3). Prices appear only on some items (e.g. 75 ₪ / 50 ₪ for subscribers); most screenings show no price, so leave price_text empty. Fetch today plus the next 6 days via ?date=. Hall names ('סינמטק 3') are the venue text and match the alias 'הסינמטק'/'סינמטק ירושלים'. Monthly program: https://jer-cin.org.il/he/node/4285"
+    "checked": "2026-12-13",
+    "notes": "Public, no login. Server-rendered day view: one day per page, items show title, DD.MM.YY date, HH:MM time and hall (סינמטק 1/2/3). Prices appear only on some items; most screenings show no price, so leave price_text empty. fetch.py gets today plus the next 6 days via ?date=. Hall names ('סינמטק 3') are the venue text and match the alias 'הסינמטק'/'סינמטק ירושלים'. The page /he/99624 ('קורה בסינמטק') lists series with long date ranges, not screenings; not used. Careful: the detailed block lower on every page always shows TODAY's screenings, whatever ?date= asks for; only the short list at the top follows ?date=. trim therefore keeps just that list (from the 'שני | 14.12.26' header to 'לתכנית החודשית'): the day header, then per screening HH:MM, 'כרטיסים' and the title with its event link. Halls and free entry are not shown there: venue is the default, is_free null."
   },
   {
     "id": "hansen",
     "name": "בית הנסן",
     "enabled": true,
     "url": "https://hansen.co.il/events/",
+    "trim": [
+      {
+        "split": "^[^\\[\\]]{2,40}:$",
+        "drop": "^ארכיון:$"
+      }
+    ],
     "default_venue": "בית הנסן",
-    "checked": "2026-11-15",
-    "notes": "Public, HTTP 200 (also via WebFetch on https://www.hansen.co.il/). Lists events and exhibitions, each with a page at https://hansen.co.il/event/<slug>/. Single events have a date and time (e.g. a workshop Fri 20.11.2026 12:00). Many items are exhibitions with a date range and no time; per the extraction rules, skip ranges with no explicit start time. No per-event prices; the page says building entry is free, so only set is_free when the event text says so. Some dates contain typos (an end date before its start date); skip those."
+    "checked": "2026-12-13",
+    "notes": "Public, server-rendered. Lists events and exhibitions, each with a page at https://hansen.co.il/event/<slug>/. Single events have a date and time. Many items are exhibitions with a date range and no time; per the extraction rules, skip ranges with no explicit start time. No per-event prices; only set is_free when the event text says so. Some dates contain typos (an end date before its start date); skip those. The list page shows no times at all, and most of it is past events under 'ארכיון:'; trim drops those entries and keeps the current ones ('עכשיו בבית הנסן:'). Without times nothing here can be extracted; times are only on the event pages."
+  },
+  {
+    "id": "bac",
+    "name": "בית אבי חי",
+    "enabled": true,
+    "url": "https://www.bac.org.il/events",
+    "default_venue": "בית אבי חי",
+    "checked": "2026-12-13",
+    "notes": "Public, server-rendered list: title, 'עם:' speakers, date as D.M or a range, weekday letter, HH:MM time. Some items are Zoom-only (marked zoom/אירועי זום) or in English with US times ('7pm (12pm EST)'); skip online-only events, they have no place in Jerusalem. 'הכרטיסים אזלו' means sold out: still a real event, keep it."
+  },
+  {
+    "id": "nocturno",
+    "name": "נוקטורנו",
+    "enabled": true,
+    "url": "https://nocturno.co.il/live/",
+    "default_venue": "נוקטורנו",
+    "checked": "2026-12-13",
+    "notes": "Public, server-rendered. Each item: weekday, DD.MM, performer, title, door time and show time (two HH:MM values; the second is the start), 'כניסה חופשית' when free. Use the show time as start_time. robots.txt disallows /knisa/, /api/, /gate etc. but not /live/."
+  },
+  {
+    "id": "first-station",
+    "name": "התחנה הראשונה",
+    "enabled": true,
+    "url": "https://www.firststation.co.il/event-calendar/",
+    "default_venue": "התחנה הראשונה",
+    "checked": "2026-12-13",
+    "notes": "Resolves again (was a DNS failure on 2026-11-15). Modern Events Calendar plugin; the page embeds schema.org Event JSON-LD (name, startDate, location), which fetch.py saves in the snapshot. Prefer the JSON-LD; the visible text has few dates."
+  },
+  {
+    "id": "mazkeka",
+    "name": "המזקקה",
+    "enabled": true,
+    "url": "https://mazkeka.com/",
+    "default_venue": "המזקקה",
+    "checked": "2026-12-13",
+    "notes": "Public home page with the program: title, short description, HH:MM, DD.MM and weekday letter; 'אין אירוע' marks empty days. robots.txt (Cloudflare managed) allows all user agents, blocks only AI-training crawlers, and sets Content-Signal search=yes, ai-train=no, use=reference. We do not train on it; we only list the event with a link back."
+  },
+  {
+    "id": "khan",
+    "name": "תיאטרון החאן",
+    "enabled": true,
+    "url": "https://www.khan.co.il/shows-list",
+    "follow": {
+      "pattern": "^https://www\\.khan\\.co\\.il/shows/\\d+/[^/?#]+$",
+      "max": 25
+    },
+    "trim": [
+      {
+        "from": "^\\[link: https://www\\.instagram\\.com/khantheatre\\]$",
+        "to": "^בניית אתרים$"
+      }
+    ],
+    "default_venue": "תיאטרון החאן",
+    "checked": "2026-12-13",
+    "notes": "The list page ('לוח הצגות') shows two months by month name, day number and weekday on separate lines; prefer the show pages, which give 'DD.MM | יום X' and 'שעה: HH:MM' together. Each show page (/shows/<id>/<slug>, followed by fetch.py) has 'מועדי הצגות': D.MM, weekday, 'שעה: HH:MM', hall. Visiting productions are listed as 'תיאטרון החאן מארח'; their venue is still the Khan unless the page names another hall. trim drops the site menu and footer that repeat on every page (keeps from the first Instagram link to 'בניית אתרים')."
+  },
+  {
+    "id": "yellow-submarine",
+    "name": "הצוללת הצהובה",
+    "enabled": true,
+    "url": "https://yellowsubmarine.org.il/event/",
+    "trim": [
+      {
+        "from": "^סוג ההופעה$",
+        "to": "^מפרטים טכניים$"
+      }
+    ],
+    "default_venue": "הצוללת הצהובה",
+    "checked": "2026-12-13",
+    "notes": "Public, server-rendered (an earlier check wrongly called it JavaScript-only: an unclosed <svg> in the page hid the rest from our parser, fixed in fetch.py). The list shows upcoming shows, each as: link, artist/title (sometimes a subtitle line), DD.MM date, weekday, 'דלתות' + door time, then 'מופע HH:MM' = the show time (use this as start_time), and ישיבה/עמידה. Year is not shown. trim keeps only the list (from 'סוג ההופעה' to 'מפרטים טכניים')."
+  },
+  {
+    "id": "tod",
+    "name": "מגדל דוד",
+    "enabled": true,
+    "url": "https://www.tod.org.il/wp-content/themes/tyco-wp/cache/events-schedule-data-he.json",
+    "follow": {
+      "pattern": "^https://www\\.tod\\.org\\.il/event/[^/]+/$",
+      "max": 30
+    },
+    "trim": [
+      {
+        "url": "/event/",
+        "from": "^כמה פרטים חשובים$",
+        "back": 3,
+        "to": "^שדרגו את הביקור בירושלים$",
+        "if_missing": "drop"
+      }
+    ],
+    "default_venue": "מגדל דוד",
+    "checked": "2026-12-13",
+    "notes": "The events page (/events/) is drawn by JavaScript from a public static JSON file (the url here; robots.txt allows it) that maps dates to event pages. fetch.py reads that JSON only for its links and follows the event pages, which are server-rendered. Each event page has the title, then 'כמה פרטים חשובים', 'תאריך ושעה' and a line like 'יום שלישי 22/12 | 21:30-19:00' (end-start, RTL: the start is the second time, 19:00), then price. Each page also has a JSON-LD Event with the name and startDate (date only). Skip pages with no explicit time (museum entry, shows 'by sunset', 'בתאריכים נבחרים', tours listed as recurring). Venue: מגדל דוד. Pages without 'כמה פרטים חשובים' (museum entry, permanent exhibitions, recurring tours) are emptied by trim (if_missing: drop)."
+  },
+  {
+    "id": "beit-shmuel",
+    "name": "בית שמואל",
+    "enabled": true,
+    "url": "https://friends-hist.co.il/hall/friends-%D7%99%D7%A8%D7%95%D7%A9%D7%9C%D7%99%D7%9D",
+    "trim": [
+      {
+        "from": "^FRIENDS ירושלים \\(תיאטרון הירש\\)$",
+        "to": "^שאלות נפוצות על FRIENDS",
+        "drop_lines": "^(לתשומת ליבכם|לאחר הרכישה הכרטיסים|רוצים להיות ראשונים|לחצו על הקישור הזה|דרכי הגעה – |רח' אליהו שמאע 6 ירושלים,$|להזמנה$|לפרטים והזמנה$|הזמנת כרטיסים$)"
+      }
+    ],
+    "default_venue": "בית שמואל",
+    "checked": "2026-12-13",
+    "notes": "Beit Shmuel's own site shows its monthly program only as an image. Its shows are sold by FRIENDS (the Histadrut culture club, friends-hist.co.il; robots.txt allows all), whose hall page for 'FRIENDS ירושלים (תיאטרון הירש)' (the Hirsch Theatre in the Beit Shmuel complex) lists every show: title, prices, the hall name, weekday, DD.MM.YY date and HH:MM time. Each show appears twice (card and pop-up); extract once. Venue text 'FRIENDS ירושלים (תיאטרון הירש)' is an alias of בית שמואל. trim keeps the hall's list and drops the purchase and directions text repeated under every show."
+  },
+  {
+    "id": "abraham",
+    "name": "אברהם הוסטל ירושלים",
+    "enabled": false,
+    "url": "https://www.abraham.travel/jerusalem/",
+    "default_venue": "אברהם הוסטל ירושלים",
+    "checked": "2026-12-13",
+    "notes": "Reachable, but the events are loaded by JavaScript; the static HTML has no event dates and the WordPress REST API returns 401. Needs a browser-based collector."
+  },
+  {
+    "id": "mada",
+    "name": "מוזיאון המדע ע\"ש בלומפילד",
+    "enabled": false,
+    "url": "https://mada.org.il/%D7%90%D7%99%D7%A8%D7%95%D7%A2%D7%99%D7%9D/",
+    "default_venue": "מוזיאון המדע",
+    "checked": "2026-12-13",
+    "notes": "Reachable, but the events page content is rendered by JavaScript (about 1,000 characters of static text, no dates). Needs a browser-based collector."
+  },
+  {
+    "id": "feelbeit",
+    "name": "פילבית",
+    "enabled": false,
+    "url": "https://feelbeit.com/",
+    "default_venue": "פילבית",
+    "checked": "2026-12-13",
+    "notes": "Reachable with a plain client (the first probe timed out), but the program is rendered by JavaScript; no dates in the static HTML. Needs a browser-based collector."
+  },
+  {
+    "id": "zappa",
+    "name": "זאפה ירושלים",
+    "enabled": false,
+    "url": "https://www.zappa-club.co.il/city/%D7%99%D7%A8%D7%95%D7%A9%D7%9C%D7%99%D7%9D-306/venue/%D7%96%D7%90%D7%A4%D7%94-%D7%99%D7%A8%D7%95%D7%A9%D7%9C%D7%99%D7%9D-25736/",
+    "default_venue": "זאפה ירושלים",
+    "checked": "2026-12-13",
+    "notes": "Served through Eventim's Akamai edge; automated clients get no response (connection times out). Do not try to get around it. Disabled."
+  },
+  {
+    "id": "ymca",
+    "name": "ימק\"א הבינלאומית ירושלים",
+    "enabled": false,
+    "url": "https://www.ymca3arches.co.il/",
+    "default_venue": "ימק\"א",
+    "checked": "2026-12-13",
+    "notes": "The site is the YMCA Three Arches hotel; it has no public events calendar (/events is 404; the auditorium page has no dates). Find a page that lists concerts or lectures before enabling."
   },
   {
     "id": "jerusalem-muni",
-    "name": "עיריית ירושלים – אירועים בירושלים",
+    "name": "מידעל'ה (רשות הצעירים - עיריית ירושלים)",
     "enabled": false,
-    "url": "https://www.jerusalem.muni.il/he/experience/lobbyevents/",
-    "checked": "2026-11-15",
-    "notes": "Public page (the old /he/events/ URL is a 404), but it blocks non-browser clients: WebFetch and Invoke-WebRequest both get HTTP 403. In a real browser the page loads, but the event cards are rendered by JavaScript behind filters (היום/מחר/שבוע הבא); only a featured banner showed in static text (חנוכה בירושלים 06.12-12.12.26). Not parseable by WebFetch, so it stays disabled. Enable it only if the collector uses a browser tool and reads the list after it renders."
+    "url": "https://www.jerusalem.muni.il/he/experience/lobbyevents/?tar=students",
+    "checked": "2026-12-13",
+    "notes": "Blocks non-browser clients with HTTP 403, and the event cards are rendered by JavaScript behind filters. Do not try to get around the block. Disabled."
   },
   {
     "id": "nli",
     "name": "הספרייה הלאומית",
     "enabled": false,
     "url": "https://www.nli.org.il/he/events",
-    "checked": "2026-11-15",
-    "notes": "Behind a Cloudflare browser challenge ('Checking your browser...', HTTP 403) for WebFetch, PowerShell and an automated browser. Do not try to bypass it. Disabled."
+    "default_venue": "הספרייה הלאומית",
+    "checked": "2026-12-13",
+    "notes": "Behind a Cloudflare browser challenge (HTTP 403) for automated clients. Do not try to bypass it. Disabled."
   },
   {
-    "id": "first-station",
-    "name": "התחנה הראשונה",
+    "id": "imj",
+    "name": "מוזיאון ישראל",
     "enabled": false,
-    "url": "https://www.firststation.co.il/",
-    "checked": "2026-11-15",
-    "notes": "DNS did not resolve (EAI_AGAIN / 'remote name could not be resolved') for either www. or the bare domain on 2026-11-15. Re-check later; disabled for now."
+    "url": "https://www.imj.org.il/he/%D7%A8%D7%A9%D7%99%D7%9E%D7%AA-%D7%90%D7%99%D7%A8%D7%95%D7%A2%D7%99%D7%9D",
+    "default_venue": "מוזיאון ישראל",
+    "checked": "2026-12-13",
+    "notes": "Returns a bot-protection challenge page (a script-only page with an unusual status code) to automated clients. robots.txt also sets Crawl-delay: 10. Do not try to get around the challenge. Disabled."
   }
 ]

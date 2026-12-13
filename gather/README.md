@@ -93,13 +93,43 @@ The "צרו קשר" page (`#/contact`, linked from the footer) lets visitors sen
 
 ## Event pipeline
 
-Collected events (`origin = collected`) are added in three steps, run in this order; see the
-scripts in `pipeline/` for details and options:
+Collected events (`origin = collected`) come from the venue websites listed in
+`pipeline/sources.json`. A team member runs the collection by hand, from the repo root, in three steps:
 
-1. **`/collect`** — gather raw event listings.
-2. **`python pipeline/process.py`** — normalize the raw listings into `events` rows, including a `dedup_key`.
-3. **`python pipeline/publish.py`** — publish the processed events (to Supabase, using the
-   service-role key from your local environment).
+1. **`python pipeline/run.py fetch`** downloads every enabled source and saves its text in
+   `pipeline/out/pages/<date>/`. It obeys each site's `robots.txt`, including `Crawl-delay`, so a
+   run takes about 20 minutes (the Cinematheque asks for 3 minutes between pages).
+2. **`/collect`** (in Claude Code) reads only the pages that changed since the last run and writes
+   the events it finds to `pipeline/out/raw-<date>.json`.
+3. **`python pipeline/run.py finish`** checks every event against the saved page (title, date, time
+   and place must appear there word for word), publishes the events that pass every check, and
+   holds the rest in `pipeline/out/review-<date>.json`. The summary is in
+   `pipeline/out/report-<date>.md`.
+
+**Who runs it, and cost.** Steps 1 and 3 are plain Python and cost nothing. Step 2 runs in Claude
+Code and uses the Claude usage of whoever runs it; it reads only the pages that changed since the
+last run on that computer (`pipeline/out/pages/state.json`), so run all three steps on the same
+machine. There is no scheduled run; run it every day or two to keep "today" and "this week" current.
+
+**Publishing target.** With `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` set, events go to Supabase.
+Put them in `pipeline/.env` (ignored by git):
+
+```
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+SUPABASE_SERVICE_KEY=...
+```
+
+Without them the run updates `data/events.json` (demo mode), which reaches the live site only when
+that file is committed and deployed.
+
+**Held events.** Open `pipeline/out/review-<date>.json`, fix what is wrong (often an unknown venue:
+add it to `data/venues.json` and run `finish` again) or delete the event, then run
+`python pipeline/publish.py pipeline/out/review-<date>.json`.
+
+**Sources.** In `pipeline/sources.json`, `enabled: false` turns a source off; `notes` says why and
+how its page lists events; `trim` cuts each page down to its event list (menus, archives and
+footers cost Claude usage in step 2 and add nothing). Sources whose events appear only after JavaScript runs, or that block
+automated clients, are off. Never try to get around a block.
 
 `python pipeline/make_sample.py` fills `data/events.json` with sample events dated from today
 (shown with a "דוגמה" badge); `python pipeline/make_sample.py --clear` removes them before launch.
