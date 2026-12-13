@@ -1,6 +1,7 @@
 """Publish a reviewed staging file.
 
-Supabase mode (env SUPABASE_URL + SUPABASE_SERVICE_KEY set):
+Supabase mode (SUPABASE_URL + SUPABASE_SERVICE_KEY set, in the environment or in
+gather/pipeline/.env, which git ignores):
     upsert rows into public.events on dedup_key (status active), then mark past events 'past'.
 Demo mode (env vars missing):
     merge into gather/data/events.json by dedup_key (status active), then mark past events 'past'.
@@ -9,6 +10,9 @@ Usage:
     python gather/pipeline/publish.py gather/pipeline/out/staging-2026-11-15.json
 Options:
     --allow-unmatched   also publish events whose venue was not matched (no coordinates)
+    --only-clean        publish only events with no review flags (see process.py _flags);
+                        the rest go to review-<date>.json next to the staging file, for a
+                        team member to check and publish with: publish.py review-<date>.json
     --dry-run           show what would be published, change nothing
     --events PATH       demo-mode target (default: gather/data/events.json)
 
@@ -21,13 +25,13 @@ import argparse
 import hashlib
 import json
 import os
-import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import timedelta
+from pathlib import Path
 
-from common import DATA, now_utc, parse_iso_dt, read_json, utf8_stdout, write_json
+from common import DATA, load_env, now_utc, parse_iso_dt, read_json, utf8_stdout, write_json
 
 # Columns of public.events that the pipeline writes (see gather/supabase/schema.sql).
 COLUMNS = ["title", "description", "start_time", "end_time", "venue_name", "address", "lat", "lng",
@@ -35,6 +39,23 @@ COLUMNS = ["title", "description", "start_time", "end_time", "venue_name", "addr
            "status", "dedup_key"]
 SKIP_STATUSES = {"rejected", "skip"}
 PAST_GRACE = timedelta(hours=6)  # no end_time → treat as over 6h after start
+# Flags that do not need a person to look (both sources agreed on the same event).
+OK_FLAGS = {"merged_sources"}
+
+
+def split_clean(staging):
+    """(clean, held): clean = venue matched and no flag that needs review."""
+    clean, held = [], []
+    for e in staging:
+        flags = set(e.get("_flags") or []) - OK_FLAGS
+        (held if flags or e.get("lat") is None else clean).append(e)
+    return clean, held
+
+
+def review_path(staging_path):
+    p = Path(staging_path)
+    name = p.name.replace("staging-", "review-", 1) if p.name.startswith("staging-") else p.stem + "-review.json"
+    return p.with_name(name)
 
 
 def select_rows(staging, allow_unmatched):
@@ -141,30 +162,45 @@ def main(argv=None):
     ap.add_argument("staging")
     ap.add_argument("--allow-unmatched", action="store_true")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--only-clean", action="store_true")
     ap.add_argument("--events", default=str(DATA / "events.json"))
     a = ap.parse_args(argv)
 
     staging = read_json(a.staging)
     if not isinstance(staging, list):
         raise SystemExit(f"{a.staging}: expected a JSON array (a staging file from process.py)")
+    held = []
+    if a.only_clean:
+        staging, held = split_clean(staging)
+        rp = review_path(a.staging)
+        if not a.dry_run:
+            write_json(rp, held)
+        print(f"Held for review: {len(held)} → {rp}")
+        for e in held:
+            print(f"  hold: {e.get('title')} — {', '.join(e.get('_flags') or ['no coordinates'])}")
     rows, skipped = select_rows(staging, a.allow_unmatched)
     for title, why in skipped:
         print(f"  skip: {title} — {why}")
 
+    load_env()
     url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_KEY")
     mode = "supabase" if url and key else "demo"
     print(f"Mode: {mode}. {len(rows)} to publish, {len(skipped)} skipped.")
+    summary = {"mode": mode, "to_publish": len(rows), "skipped": len(skipped), "held": len(held),
+               "added": 0, "updated": 0, "past": 0, "dry_run": a.dry_run}
     if a.dry_run:
         for r in rows:
             print(f"  would publish: {r['start_time']}  {r['title']} @ {r['venue_name']}")
-        return
+        return summary
     if mode == "supabase":
         n, past = publish_supabase(rows, url, key)
+        summary.update(updated=n, past=past)
         print(f"Upserted {n} rows to Supabase; marked {past} past.")
     else:
         added, updated, past = publish_demo(rows, a.events)
+        summary.update(added=added, updated=updated, past=past)
         print(f"events.json: +{added} new, {updated} updated, {past} marked past → {a.events}")
-
+    return summary
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main()
