@@ -31,6 +31,7 @@ input:focus, textarea:focus { outline: 3px solid var(--focus); outline-offset: 2
 
 /* Headings inside cards keep the card's own typography */
 h3.card-title { margin: 0; }
+.map-card h3.card-title { margin: 4px 0 2px; }
 
 /* Location picker: the cross marks the point that the keyboard button selects */
 #pick-map { position: relative; }
@@ -43,19 +44,23 @@ h3.card-title { margin: 0; }
 .pick-status { margin: 0; font-weight: 400; }
 [aria-invalid="true"] { border: 2px solid var(--error); }
 
-/* Menu */
+/* Menu. Sits above the bottom nav, on the side away from its items. */
 .a11y-open {
-  position: fixed; bottom: 16px; left: 16px; z-index: 1100;
+  position: fixed; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px); left: 16px; z-index: 1100;
   min-height: 48px; padding: 0 16px; border-radius: 999px;
   border: 2px solid var(--bg); background: var(--text); color: var(--bg);
   font: inherit; font-weight: 700; cursor: pointer;
 }
-/* Room to scroll the footer clear of the fixed button */
-.footer { padding-bottom: calc(5rem + 28px); }
+/* On phones the map card spans the map's width: keep its button clear of the menu button */
+@media (max-width: 639px) {
+  .map-card { bottom: calc(max(48px, 3rem) + 24px); }
+}
+/* Room to scroll the footer clear of the bottom nav and the fixed button */
+.footer { padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 5rem); }
 
 .a11y-dialog {
   width: min(26rem, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto;
-  padding: 20px; border: 1px solid var(--muted); border-radius: var(--radius);
+  padding: 20px; border: 1px solid var(--muted); border-radius: var(--r-lg);
   background: var(--surface); color: var(--text);
 }
 .a11y-dialog::backdrop { background: rgba(0, 0, 0, .5); }
@@ -68,7 +73,7 @@ h3.card-title { margin: 0; }
 }
 .a11y-dialog input {
   flex: none; width: 20px; height: 20px; min-height: 0; padding: 0;
-  accent-color: var(--accent);
+  accent-color: var(--primary);
 }
 .a11y-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
@@ -85,28 +90,35 @@ html:is([data-a11y-text="125"], [data-a11y-text="150"], [data-a11y-text="200"])
 html:is([data-a11y-text="125"], [data-a11y-text="150"], [data-a11y-text="200"])
   .topbar { height: auto; min-height: var(--header-h); flex-wrap: wrap; gap: 8px; padding-block: 8px; }
 html:is([data-a11y-text="125"], [data-a11y-text="150"], [data-a11y-text="200"])
-  :is(.chips, .toggle, .card) { flex-wrap: wrap; }
-html:is([data-a11y-text="150"], [data-a11y-text="200"]) .card-body { flex-basis: 100%; }
+  .pills { flex-wrap: wrap; }
+html:is([data-a11y-text="125"], [data-a11y-text="150"], [data-a11y-text="200"])
+  .card-place span { white-space: normal; }
 html:is([data-a11y-text="150"], [data-a11y-text="200"])
-  :is(.row, .facts) { grid-template-columns: minmax(0, 1fr); }
-html:is([data-a11y-text="150"], [data-a11y-text="200"]) .row label:first-child { grid-column: auto; }
+  :is(.row, .choice, .segmented) { grid-template-columns: minmax(0, 1fr); }
+html:is([data-a11y-text="150"], [data-a11y-text="200"]) .row .field:first-child { grid-column: auto; }
 html:is([data-a11y-text="150"], [data-a11y-text="200"])
   :is(h1, h2, h3, dd, p, .btn) { overflow-wrap: anywhere; }
 
 /* Preference: high contrast */
 :root.a11y-contrast,
 :root.a11y-contrast:not([data-theme="light"]) {
-  --bg: #000; --surface: #000; --text: #fff; --muted: #fff; --line: #fff;
-  --accent: #ff0; --accent-ink: #000; --accent-soft: #000;
-  --free: #7dff9b; --free-soft: #000; --private: #e0ccff; --private-soft: #000;
-  --error: #ffb3b3; --focus: #0ff; --shadow: none;
+  --bg: #000; --surface: #000; --surface-low: #000; --text: #fff; --muted: #fff; --line: #fff;
+  --inverse: #fff; --inverse-ink: #000;
+  --primary: #ff0; --primary-bright: #ff0; --primary-ink: #000; --primary-soft: #000; --primary-text: #ff0;
+  --amber: #ffd27a; --amber-bright: #ffd27a; --amber-soft: #000;
+  --olive: #7dff9b; --olive-bright: #7dff9b; --olive-soft: #000;
+  --indigo: #e0ccff; --indigo-soft: #000;
+  --error: #ffb3b3; --error-soft: #000; --focus: #0ff;
+  --e1: none; --e2: none; --e3: none;
   color-scheme: dark;
 }
-.a11y-contrast .badge { border-color: currentColor; }
+.a11y-contrast :is(.badge, .card, .panel, .map-card, .btn, .pill, .segmented, .quick-chip, .choice-tile, input, textarea) {
+  border: 1px solid currentColor;
+}
 
 /* Preference: highlight links */
 .a11y-links a:not(.leaflet-control a) { text-decoration: underline; text-underline-offset: 3px; }
-.a11y-links a:is(.card, .btn, .back, .logo) { outline: 2px solid currentColor; outline-offset: 1px; }
+.a11y-links a:is(.card, .btn, .back, .brand, .link-row, .nav-item) { outline: 2px solid currentColor; outline-offset: 1px; }
 .a11y-links a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 /* Preference: text spacing */
