@@ -89,29 +89,55 @@
   {
     "id": "yellow-submarine",
     "name": "הצוללת הצהובה",
-    "enabled": false,
+    "enabled": true,
     "url": "https://yellowsubmarine.org.il/event/",
+    "trim": [
+      {
+        "from": "^סוג ההופעה$",
+        "to": "^מפרטים טכניים$"
+      }
+    ],
     "default_venue": "הצוללת הצהובה",
     "checked": "2026-12-13",
-    "notes": "Reachable (HTTP 200), but the show list and the monthly calendar (/calendar) are loaded by JavaScript (admin-ajax); the static HTML has only the menu. No public feed or REST type for events. Needs a browser-based collector."
+    "notes": "Public, server-rendered (an earlier check wrongly called it JavaScript-only: an unclosed <svg> in the page hid the rest from our parser, fixed in fetch.py). The list shows upcoming shows, each as: link, artist/title (sometimes a subtitle line), DD.MM date, weekday, 'דלתות' + door time, then 'מופע HH:MM' = the show time (use this as start_time), and ישיבה/עמידה. Year is not shown. trim keeps only the list (from 'סוג ההופעה' to 'מפרטים טכניים')."
   },
   {
     "id": "tod",
     "name": "מגדל דוד",
-    "enabled": false,
-    "url": "https://www.tod.org.il/events/",
+    "enabled": true,
+    "url": "https://www.tod.org.il/wp-content/themes/tyco-wp/cache/events-schedule-data-he.json",
+    "follow": {
+      "pattern": "^https://www\\.tod\\.org\\.il/event/[^/]+/$",
+      "max": 30
+    },
+    "trim": [
+      {
+        "url": "/event/",
+        "from": "^כמה פרטים חשובים$",
+        "back": 3,
+        "to": "^שדרגו את הביקור בירושלים$",
+        "if_missing": "drop"
+      }
+    ],
     "default_venue": "מגדל דוד",
     "checked": "2026-12-13",
-    "notes": "Reachable, but events are rendered by JavaScript. The public REST type /wp-json/wp/v2/events exists but has no occurrence dates (only publish dates and ACF summary). Needs a browser-based collector, or per-event pages."
+    "notes": "The events page (/events/) is drawn by JavaScript from a public static JSON file (the url here; robots.txt allows it) that maps dates to event pages. fetch.py reads that JSON only for its links and follows the event pages, which are server-rendered. Each event page has the title, then 'כמה פרטים חשובים', 'תאריך ושעה' and a line like 'יום שלישי 22/12 | 21:30-19:00' (end-start, RTL: the start is the second time, 19:00), then price. Each page also has a JSON-LD Event with the name and startDate (date only). Skip pages with no explicit time (museum entry, shows 'by sunset', 'בתאריכים נבחרים', tours listed as recurring). Venue: מגדל דוד. Pages without 'כמה פרטים חשובים' (museum entry, permanent exhibitions, recurring tours) are emptied by trim (if_missing: drop)."
   },
   {
     "id": "beit-shmuel",
     "name": "בית שמואל",
-    "enabled": false,
-    "url": "https://www.beitshmuel.co.il/%D7%9E%D7%95%D7%A4%D7%A2%D7%99-%D7%AA%D7%A8%D7%91%D7%95%D7%AA/",
+    "enabled": true,
+    "url": "https://friends-hist.co.il/hall/friends-%D7%99%D7%A8%D7%95%D7%A9%D7%9C%D7%99%D7%9D",
+    "trim": [
+      {
+        "from": "^FRIENDS ירושלים \\(תיאטרון הירש\\)$",
+        "to": "^שאלות נפוצות על FRIENDS",
+        "drop_lines": "^(לתשומת ליבכם|לאחר הרכישה הכרטיסים|רוצים להיות ראשונים|לחצו על הקישור הזה|דרכי הגעה – |רח' אליהו שמאע 6 ירושלים,$|להזמנה$|לפרטים והזמנה$|הזמנת כרטיסים$)"
+      }
+    ],
     "default_venue": "בית שמואל",
     "checked": "2026-12-13",
-    "notes": "Reachable, but the show list is loaded by JavaScript (Elementor + admin-ajax); no dates in the static HTML and no public events feed. Needs a browser-based collector."
+    "notes": "Beit Shmuel's own site shows its monthly program only as an image. Its shows are sold by FRIENDS (the Histadrut culture club, friends-hist.co.il; robots.txt allows all), whose hall page for 'FRIENDS ירושלים (תיאטרון הירש)' (the Hirsch Theatre in the Beit Shmuel complex) lists every show: title, prices, the hall name, weekday, DD.MM.YY date and HH:MM time. Each show appears twice (card and pop-up); extract once. Venue text 'FRIENDS ירושלים (תיאטרון הירש)' is an alias of בית שמואל. trim keeps the hall's list and drops the purchase and directions text repeated under every show."
   },
   {
     "id": "abraham",

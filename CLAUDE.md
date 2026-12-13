@@ -85,7 +85,8 @@ Held events: check them, fix or delete, then `python gather/pipeline/publish.py 
 New source: add it to `sources.json` (with `notes` on how its page shows dates/times/venue,
 `url_pattern` + `days_ahead` for day-by-day pages, `follow` for list pages that link to detail
 pages, `trim` to keep only the part of each page that lists events: `/collect` costs Claude usage
-per character read) and its venue to `data/venues.json`. A `trim` marker that stops matching keeps
+per character read; options are documented in `fetch.trim_text`). A `url` that returns JSON (a
+site's own event-list file) is used only for its links, which `follow` then fetches) and its venue to `data/venues.json`. A `trim` marker that stops matching keeps
 the page whole and is reported in the manifest's `errors`. Tests: `python -m unittest discover gather/pipeline/tests`.
 
 `python gather/pipeline/make_sample.py` adds sample events; `--clear` removes them.

@@ -107,6 +107,11 @@ class TrimTest(unittest.TestCase):
         self.assertEqual(text, self.DAY)                 # never lose events to a layout change
         self.assertEqual(len(problems), 1)
 
+    def test_if_missing_drop_empties_page(self):
+        text, problems = fetch.trim_text(self.DAY, [{"from": "^לא קיים$", "if_missing": "drop"}], "https://x/day")
+        self.assertEqual(text, "(no event details on this page)")
+        self.assertEqual(problems, [])
+
     def test_url_filter_and_drop_blocks(self):
         page = "כותרת\nעכשיו:\nתערוכה\nארכיון:\nישן 1\nארכיון:\nישן 2\nבקרוב:\nאירוע"
         rules = [{"url": "/events", "split": "^[^\\[\\]]{2,40}:$", "drop": "^ארכיון:$"}]
@@ -124,6 +129,35 @@ class TrimTest(unittest.TestCase):
         body, urls, errors = fetch.snapshot_source(src, f, TODAY)
         self.assertEqual(urls, ["https://x/list", "https://x/shows/2/b"])
         self.assertEqual(errors, [])
+
+
+class SourceFixesTest(unittest.TestCase):
+    def test_unclosed_svg_does_not_hide_the_page(self):
+        html = ('<html><head><title>t</title></head><body><a href="/en/"><svg><g><path d="M0"/></g></a>'
+                '</div><div><span>17.12</span> מופע 21:30</div></body></html>')
+        text, _, _ = fetch.html_to_text(html, "https://x/")
+        self.assertIn("17.12", text)
+        self.assertIn("מופע 21:30", text)
+
+    def test_unclosed_head_does_not_hide_the_body(self):
+        text, _, _ = fetch.html_to_text("<html><head><title>t</title><body><p>תוכן</p>", "https://x/")
+        self.assertEqual(text, "תוכן")
+
+    def test_json_page_is_followed_not_copied(self):
+        data = json.dumps({"dates": {"22/12/2026": [7]}, "events": {
+            "7": {"title": "הלילה הארוך", "image": "https://x/a.jpg", "url": "https://x/event/night/"}}})
+        src = {"id": "s", "name": "s", "url": "https://x/data.json",
+               "follow": {"pattern": r"^https://x/event/[^/]+/$"},
+               "trim": [{"url": "/event/", "from": "^פרטים$", "back": 1, "drop_lines": "^להזמנה$"}]}
+        f, _ = fetcher_for({"https://x/robots.txt": "", "https://x/data.json": data,
+                            "https://x/event/night/": "<p>תפריט</p><h1>הלילה הארוך</h1><p>פרטים</p>"
+                                                      "<p>22/12 | 21:30-19:00</p><p>להזמנה</p>"})
+        body, urls, errors = fetch.snapshot_source(src, f, TODAY)
+        self.assertEqual(urls, ["https://x/data.json", "https://x/event/night/"])
+        self.assertNotIn("a.jpg", body)
+        self.assertIn("הלילה הארוך\nפרטים\n22/12 | 21:30-19:00", body)
+        self.assertNotIn("להזמנה", body)
+        self.assertNotIn("תפריט", body)
 
 
 class FetcherTest(unittest.TestCase):

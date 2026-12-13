@@ -41,6 +41,8 @@ SOURCES = OUT.parent / "sources.json"
 # ---------------------------------------------------------------------------
 # HTML → text
 # ---------------------------------------------------------------------------
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
+             "param", "source", "track", "wbr"}
 SKIP_TAGS = {"script", "style", "noscript", "svg", "template", "iframe", "head"}
 BLOCK_TAGS = {"p", "div", "section", "article", "li", "ul", "ol", "tr", "table", "br", "hr",
               "h1", "h2", "h3", "h4", "h5", "h6", "header", "footer", "main", "aside",
@@ -52,7 +54,8 @@ class _TextParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.base = base_url
         self.parts = []
-        self.skip = 0
+        self.stack = []      # open elements, so a skipped element left unclosed (a common
+        self.skip_at = []    # <svg> bug) ends where its parent ends, as in a browser
         self.href = None
         self.jsonld = []
         self._ld = None
@@ -61,9 +64,12 @@ class _TextParser(HTMLParser):
         a = dict(attrs)
         if tag == "script" and (a.get("type") or "").lower() == "application/ld+json":
             self._ld = []
-        if tag in SKIP_TAGS:
-            self.skip += 1
-            return
+        if tag == "body" and "head" in self.stack:   # <head> never closed
+            self._close(self.stack.index("head"))
+        if tag not in VOID_TAGS:
+            self.stack.append(tag)
+            if tag in SKIP_TAGS:
+                self.skip_at.append(len(self.stack) - 1)
         if self.skip:
             return
         if tag in BLOCK_TAGS:
@@ -75,10 +81,10 @@ class _TextParser(HTMLParser):
         if tag == "script" and self._ld is not None:
             self.jsonld.append("".join(self._ld))
             self._ld = None
-        if tag in SKIP_TAGS:
-            self.skip = max(0, self.skip - 1)
-            return
-        if self.skip:
+        was_skipping = self.skip
+        if tag in self.stack:
+            self._close(len(self.stack) - 1 - self.stack[::-1].index(tag))
+        if was_skipping or tag in SKIP_TAGS:
             return
         if tag == "a":
             # Always end a link with a space, so adjacent links don't glue their texts together.
@@ -86,6 +92,15 @@ class _TextParser(HTMLParser):
             self.href = None
         if tag in BLOCK_TAGS:
             self.parts.append("\n")
+
+    @property
+    def skip(self):
+        return bool(self.skip_at)
+
+    def _close(self, i):
+        """Close the element at stack index i and everything opened inside it."""
+        del self.stack[i:]
+        self.skip_at = [d for d in self.skip_at if d < i]
 
     def handle_data(self, data):
         if self._ld is not None:
@@ -260,10 +275,14 @@ def trim_text(text, rules, url):
     reads only the part that lists events. Returns (text, problems). Rule keys:
       url          regex; apply the rule only to pages whose URL matches
       from, to     keep lines from the first line matching `from` up to (not including) the
-                   next line matching `to` (or the end). If `from` is missing, the page is kept
+                   next line matching `to` (or the end). `back`: also keep that many lines
+                   before `from` (e.g. a title just above a fixed heading). `if_missing`:
+                   "drop" empties a page that lacks `from` instead of keeping it whole, for
+                   sites whose pages without that heading are never single events. If `from` is missing, the page is kept
                    whole and a problem is reported: better too much text than lost events.
       split, drop  lines matching `split` start blocks; drop each block whose first line
-                   matches `drop` (e.g. a whole archive entry)."""
+                   matches `drop` (e.g. a whole archive entry).
+      drop_lines   drop single lines matching it (boilerplate repeated under every event)."""
     lines, problems = text.split("\n"), []
     for r in rules or []:
         if r.get("url") and not re.search(r["url"], url):
@@ -271,10 +290,12 @@ def trim_text(text, rules, url):
         if r.get("from"):
             start = _first(lines, re.compile(r["from"]))
             if start is None:
+                if r.get("if_missing") == "drop":
+                    return "(no event details on this page)", problems
                 problems.append(f"{url}: trim marker not found, page kept whole: {r['from']}")
                 continue
             end = _first(lines, re.compile(r["to"]), start + 1) if r.get("to") else None
-            lines = lines[start:end]
+            lines = lines[max(0, start - int(r.get("back") or 0)):end]
         if r.get("split") and r.get("drop"):
             split, drop = re.compile(r["split"]), re.compile(r["drop"])
             kept, dropping = [], False
@@ -284,7 +305,35 @@ def trim_text(text, rules, url):
                 if not dropping:
                     kept.append(line)
             lines = kept
+        if r.get("drop_lines"):
+            rx = re.compile(r["drop_lines"])
+            lines = [line for line in lines if not rx.search(line)]
     return "\n".join(lines), problems
+
+
+def json_links(body):
+    """If body is a JSON document, return every http(s) URL in it (a list), else None.
+    Some sites load their event list as a static JSON file; its URLs are what `follow` needs,
+    and its text is left out of the snapshot (the event pages carry the details)."""
+    if body.lstrip()[:1] not in ("{", "["):
+        return None
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return None
+    found = []
+
+    def walk(x):
+        if isinstance(x, dict):
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+        elif isinstance(x, str) and x.startswith(("http://", "https://")) and x not in found:
+            found.append(x)
+    walk(data)
+    return found
 
 
 def snapshot_source(src, fetcher, today):
@@ -298,6 +347,14 @@ def snapshot_source(src, fetcher, today):
             html = fetcher.get(url)
         except Exception as e:  # noqa: BLE001 - report any failure per URL, keep going
             errors.append(f"{url}: {type(e).__name__}: {e}")
+            continue
+        links = json_links(html)
+        if links is not None:
+            fetched.append(url)
+            sections.append(f"=== PAGE {url} ===\n(JSON list of {len(links)} links; followed below)")
+            if not followed:
+                queue.extend(follow_links(src, links))
+                followed = True
             continue
         text, links, events = html_to_text(html, url)
         if src.get("trim"):
