@@ -6,6 +6,9 @@
   const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
   const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
+  // Screen-reader note for links with target="_blank".
+  const NEW_TAB = '<span class="sr-only"> (נפתח בחלון חדש)</span>';
+
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
@@ -113,7 +116,7 @@
     $$(".chip").forEach((b) => {
       const on = b.dataset.filter === state.filter;
       b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", on);
+      b.setAttribute("aria-pressed", on);
       const label = b.dataset.label || (b.dataset.label = b.textContent.trim());
       b.innerHTML = on
         ? `${esc(label)} <span class="pill-count">${inFilter(b.dataset.filter, now).length}</span>`
@@ -122,7 +125,7 @@
     $$(".toggle-btn").forEach((b) => {
       const on = b.dataset.view === state.view;
       b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", on);
+      b.setAttribute("aria-pressed", on);
     });
     $("#free-only").setAttribute("aria-pressed", state.freeOnly);
   }
@@ -131,7 +134,7 @@
     return `
       <a class="card" href="#/event/${encodeURIComponent(ev.id)}">
         <div class="card-time">${icon("clock", "icon-sm")}<span>${esc(timeText(ev))}</span></div>
-        <div class="card-title">${esc(ev.title)}</div>
+        <h3 class="card-title">${esc(ev.title)}</h3>
         ${placeText(ev) ? `<div class="card-place">${icon("pin", "icon-sm")}<span>${esc(placeText(ev))}</span></div>` : ""}
         <div class="card-tags">${tagBadges(ev)}</div>
         <span class="card-go">${icon("chevron")}</span>
@@ -154,12 +157,51 @@
     el.innerHTML = html;
   }
 
+  function addZoom(map) {
+    L.control.zoom({ zoomInTitle: "הגדלת המפה", zoomOutTitle: "הקטנת המפה" }).addTo(map);
+  }
+
+  // Screen-reader name for a map pin. Leaflet's `alt` only applies to <img> icons, and
+  // setIcon() replaces the element, so this is set again whenever the icon changes.
+  function labelMarker(m) {
+    const el = m.getElement();
+    if (el) el.setAttribute("aria-label", `${m.ev.title}, ${D.dayLabel(m.ev.start_time)}, ${placeText(m.ev)}`);
+  }
+
+  function markerFor(id) {
+    let found = null;
+    if (state.markers) state.markers.eachLayer((m) => { if (String(m.ev.id) === id) found = m; });
+    return found;
+  }
+
+  // Close the map card and, if focus was inside it, return focus to its pin.
+  function closeMapCard() {
+    const card = $("#map-card");
+    const pin = markerFor(state.selectedId);
+    const hadFocus = card.contains(document.activeElement);
+    selectOnMap(null);
+    const el = pin && pin.getElement();
+    if (hadFocus && el) el.focus({ preventScroll: true });
+  }
+
   function ensureMap() {
     if (state.map) return;
-    state.map = L.map("map", { zoomControl: true }).setView(JERUSALEM, 14);
+    state.map = L.map("map", { zoomControl: false }).setView(JERUSALEM, 14);
+    addZoom(state.map);
     L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(state.map);
     state.markers = L.layerGroup().addTo(state.map);
     state.map.on("click", () => selectOnMap(null));
+    // Keyboard: Enter or Space on a focused pin opens its card. Handled here because Leaflet's own
+    // Enter→click also reaches the map's click handler above, which closes the card again.
+    state.map.getContainer().addEventListener("keydown", (k) => {
+      if (k.key !== "Enter" && k.key !== " ") return;
+      let hit = null;
+      state.markers.eachLayer((m) => { if (m.getElement() === k.target) hit = m; });
+      if (!hit) return;
+      k.preventDefault();
+      k.stopPropagation();
+      selectOnMap(hit.ev, true);
+    });
   }
 
   function pinIcon(ev, selected) {
@@ -172,22 +214,28 @@
     });
   }
 
-  function selectOnMap(ev) {
+  // focusCard: move keyboard focus into the card (when the user picked a pin).
+  function selectOnMap(ev, focusCard) {
     state.selectedId = ev ? String(ev.id) : null;
     const card = $("#map-card");
-    state.markers.eachLayer((m) => m.setIcon(pinIcon(m.ev, String(m.ev.id) === state.selectedId)));
+    state.markers.eachLayer((m) => {
+      m.setIcon(pinIcon(m.ev, String(m.ev.id) === state.selectedId));
+      labelMarker(m);
+    });
     if (!ev) { card.hidden = true; card.innerHTML = ""; return; }
     card.innerHTML = `
-      <button class="map-card-close" type="button" aria-label="סגירה">${icon("close")}</button>
+      <button class="map-card-close" type="button" aria-label="סגירת פרטי האירוע">${icon("close")}</button>
       <div class="card-tags">${tagBadges(ev)}</div>
       <div class="card-time" style="margin-top:10px">${icon("clock", "icon-sm")}<span>${esc(D.dayLabel(ev.start_time))} · ${esc(timeText(ev))}</span></div>
-      <div class="card-title">${esc(ev.title)}</div>
+      <h3 class="card-title">${esc(ev.title)}</h3>
       ${placeText(ev) ? `<div class="card-place">${icon("pin", "icon-sm")}<span>${esc(placeText(ev))}</span></div>` : ""}
       <div class="map-card-actions">
         <a class="btn btn-primary" href="#/event/${encodeURIComponent(ev.id)}">לפרטים ${icon("chevron")}</a>
       </div>`;
-    card.querySelector(".map-card-close").addEventListener("click", () => selectOnMap(null));
+    card.querySelector(".map-card-close").addEventListener("click", closeMapCard);
+    card.onkeydown = (k) => { if (k.key === "Escape") closeMapCard(); };
     card.hidden = false;
+    if (focusCard) card.querySelector(".map-card-actions a").focus({ preventScroll: true });
   }
 
   function renderMap(list) {
@@ -203,8 +251,9 @@
         keyboard: true,
       });
       m.ev = ev;
-      m.on("click", (e) => { L.DomEvent.stopPropagation(e); selectOnMap(ev); });
+      m.on("click", (e) => { L.DomEvent.stopPropagation(e); selectOnMap(ev, true); });
       m.addTo(state.markers);
+      labelMarker(m);
       pts.push([ev.lat, ev.lng]);
     }
     selectOnMap(stillThere || null);
@@ -229,6 +278,8 @@
     } else {
       notice.hidden = true;
     }
+    $("#results-status").textContent = !list.length ? notice.textContent
+      : list.length === 1 ? "מוצג אירוע אחד" : `מוצגים ${list.length} אירועים`;
     const isMap = state.view === "map";
     $("#screen-main").classList.toggle("is-map", isMap);
     $("#list").hidden = isMap;
@@ -242,8 +293,9 @@
     const ev = state.events.find((e) => String(e.id) === id);
     if (!ev) {
       el.innerHTML = `<a href="#/" class="back">${icon("back", "icon-sm")} חזרה לאירועים</a>
-        <h1 class="page-title">האירוע לא נמצא</h1>
+        <h1 class="page-title" tabindex="-1">האירוע לא נמצא</h1>
         <p class="lead">ייתכן שהאירוע כבר עבר או הוסר.</p>`;
+      document.title = "האירוע לא נמצא – Gather";
       return;
     }
     const src = safeUrl(ev.source_url);
@@ -263,7 +315,7 @@
         ${tagBadges(ev)}
         ${past ? '<span class="badge badge-past">האירוע הסתיים</span>' : ""}
       </div>
-      <h1 class="page-title">${esc(ev.title)}</h1>
+      <h1 class="page-title" tabindex="-1">${esc(ev.title)}</h1>
       ${isPrivate && ev.description ? `<p class="desc">${esc(ev.description)}</p>` : ""}
 
       <div class="panel panel-low">
@@ -291,10 +343,10 @@
 
       <div class="panel">
         <div class="panel-head"><span>${icon("map")} מיקום</span></div>
-        ${hasPt ? '<div id="event-map" class="event-map"></div>' : ""}
+        ${hasPt ? '<div id="event-map" class="event-map" role="region" aria-label="מפת מיקום האירוע"></div>' : ""}
         <div class="btn-row">
-          <a class="btn btn-secondary" href="${esc(gmaps)}" target="_blank" rel="noopener">${icon("compass", "icon-sm")} Google Maps</a>
-          <a class="btn btn-secondary" href="${esc(waze)}" target="_blank" rel="noopener">${icon("nav", "icon-sm")} Waze</a>
+          <a class="btn btn-secondary" href="${esc(gmaps)}" target="_blank" rel="noopener">${icon("compass", "icon-sm")} Google Maps${NEW_TAB}</a>
+          <a class="btn btn-secondary" href="${esc(waze)}" target="_blank" rel="noopener">${icon("nav", "icon-sm")} Waze${NEW_TAB}</a>
         </div>
       </div>
 
@@ -307,20 +359,20 @@
             <div class="fact-sub">${isPrivate ? "עבר אישור של צוות Gather לפני הפרסום." : "כדאי לוודא את הפרטים במקור לפני שיוצאים."}</div>
           </div>
         </div>
-        ${!isPrivate && src ? `<a class="link-row" href="${esc(src)}" target="_blank" rel="noopener"><span>לעמוד המקורי</span>${icon("external", "icon-sm")}</a>` : ""}
+        ${!isPrivate && src ? `<a class="link-row" href="${esc(src)}" target="_blank" rel="noopener"><span>לעמוד המקורי${NEW_TAB}</span>${icon("external", "icon-sm")}</a>` : ""}
       </div>
 
       <div class="actions">
-        ${pay ? `<a class="btn btn-primary btn-lg" href="${esc(pay)}" target="_blank" rel="noopener">${icon("wallet")} לתשלום</a>` : ""}
+        ${pay ? `<a class="btn btn-primary btn-lg" href="${esc(pay)}" target="_blank" rel="noopener">${icon("wallet")} לתשלום${NEW_TAB}</a>` : ""}
         ${past ? "" : `<button type="button" class="btn ${pay ? "btn-secondary" : "btn-primary btn-lg"}" id="add-cal">${icon("calAdd")} הוספה ליומן</button>`}
         <button type="button" class="btn btn-secondary" id="share-ev">${icon("share")} שיתוף האירוע</button>
       </div>
     `;
     if (hasPt) {
-      const m = L.map("event-map", { zoomControl: false, dragging: false, scrollWheelZoom: false, attributionControl: true })
+      const m = L.map("event-map", { zoomControl: false, dragging: false, scrollWheelZoom: false, keyboard: false, attributionControl: true })
         .setView([ev.lat, ev.lng], 16);
       L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(m);
-      L.marker([ev.lat, ev.lng], { icon: pinIcon(ev, false) }).addTo(m);
+      L.marker([ev.lat, ev.lng], { icon: pinIcon(ev, false), interactive: false, keyboard: false }).addTo(m);
     }
     const cal = $("#add-cal");
     if (cal) cal.addEventListener("click", () => downloadIcs(ev));
@@ -419,12 +471,19 @@
     const today = new Date();
     form.date.min = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 
+    // Keyboard alternative to clicking the map.
+    $("#pick-center").addEventListener("click", () => {
+      const c = state.pickMap.getCenter();
+      setPick(c.lat, c.lng, false);
+    });
+
     form.addEventListener("submit", onSubmit);
   }
 
   function ensurePickMap() {
     if (state.pickMap) { setTimeout(() => state.pickMap.invalidateSize(), 0); return; }
-    state.pickMap = L.map("pick-map").setView(JERUSALEM, 14);
+    state.pickMap = L.map("pick-map", { zoomControl: false }).setView(JERUSALEM, 14);
+    addZoom(state.pickMap);
     L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(state.pickMap);
     state.pickMap.on("click", (e) => setPick(e.latlng.lat, e.latlng.lng, false));
     setTimeout(() => state.pickMap.invalidateSize(), 0);
@@ -432,9 +491,10 @@
 
   function setPick(lat, lng, pan) {
     state.picked = { lat: +lat.toFixed(6), lng: +lng.toFixed(6) };
+    $("#pick-status").textContent = `המיקום סומן על המפה (${state.picked.lat}, ${state.picked.lng}).`;
     if (!state.pickMap) return;
     if (state.pickMarker) state.pickMarker.setLatLng([lat, lng]);
-    else state.pickMarker = L.marker([lat, lng]).addTo(state.pickMap);
+    else state.pickMarker = L.marker([lat, lng], { alt: "המיקום שסומן", keyboard: false }).addTo(state.pickMap);
     if (pan) state.pickMap.setView([lat, lng], 16);
   }
 
@@ -454,25 +514,49 @@
     const err = $("#form-error");
     const f = (n) => (form[n].value || "").trim();
     const problems = [];
+    const invalid = [];
+    const missing = (el, label) => { problems.push(label); invalid.push(el); };
+    form.querySelectorAll("[aria-describedby='form-error']").forEach((el) => {
+      el.removeAttribute("aria-invalid");
+      el.removeAttribute("aria-describedby");
+    });
 
-    if (!f("title")) problems.push("שם האירוע");
-    if (!f("date")) problems.push("תאריך");
-    if (!f("start")) problems.push("שעת התחלה");
-    if (!f("address")) problems.push("כתובת");
-    if (!state.picked) problems.push("סימון על המפה");
-    if (!f("description")) problems.push("תיאור");
-    if (!f("contact")) problems.push("פרטי קשר");
+    if (!f("title")) missing(form["title"], "שם האירוע");
+    if (!f("date")) missing(form["date"], "תאריך");
+    if (!f("start")) missing(form["start"], "שעת התחלה");
+    if (!f("address")) missing(form["address"], "כתובת");
+    if (!state.picked) missing($("#pick-center"), "סימון על המפה");
+    if (!f("description")) missing(form["description"], "תיאור");
+    if (!f("contact")) missing(form["contact"], "פרטי קשר");
 
     let msg = problems.length ? "חסרים: " + problems.join(", ") : "";
     if (!msg && f("date") && f("start")) {
       const start = new Date(toIso(f("date"), f("start")));
-      if (start <= new Date()) msg = "מועד האירוע חייב להיות בעתיד.";
-      if (!msg && f("end") && f("end") <= f("start")) msg = "שעת הסיום חייבת להיות אחרי שעת ההתחלה.";
+      if (start <= new Date()) {
+        msg = "מועד האירוע חייב להיות בעתיד.";
+        invalid.push(form.date, form.start);
+      }
+      if (!msg && f("end") && f("end") <= f("start")) {
+        msg = "שעת הסיום חייבת להיות אחרי שעת ההתחלה.";
+        invalid.push(form.end);
+      }
     }
     const paid = form.price.value === "paid";
-    if (!msg && paid && f("payment_link") && !safeUrl(f("payment_link"))) msg = "קישור התשלום אינו תקין.";
+    if (!msg && paid && f("payment_link") && !safeUrl(f("payment_link"))) {
+      msg = "קישור התשלום אינו תקין. הזינו כתובת מלאה שמתחילה ב-https://";
+      invalid.push(form.payment_link);
+    }
 
-    if (msg) { err.textContent = msg; err.hidden = false; return; }
+    if (msg) {
+      err.hidden = false;
+      err.textContent = msg;
+      invalid.forEach((el) => {
+        if (el.tagName !== "BUTTON") el.setAttribute("aria-invalid", "true");
+        el.setAttribute("aria-describedby", "form-error");
+      });
+      invalid[0].focus();
+      return;
+    }
     err.hidden = true;
 
     const btn = form.querySelector('button[type="submit"]');
@@ -495,11 +579,12 @@
       form.hidden = true;
       const done = $("#post-done");
       done.innerHTML = `<div class="done-icon">${icon("check")}</div>
-        <h2>תודה! האירוע נשלח</h2>
+        <h2 tabindex="-1">תודה! האירוע נשלח</h2>
         <p class="lead">הצוות יעבור עליו, והוא יפורסם לאחר אישור.</p>
         ${Data.useSupabase ? "" : '<p class="muted">(מצב הדגמה: האירוע נשמר רק בדפדפן הזה.)</p>'}
         <a class="btn btn-primary" href="#/">חזרה לאירועים</a>`;
       done.hidden = false;
+      done.querySelector("h2").focus();
     } catch (ex) {
       err.textContent = "השליחה נכשלה. נסו שוב בעוד רגע.";
       err.hidden = false;
@@ -515,6 +600,7 @@
       form.reset();
       $("#paid-fields").hidden = true;
       state.picked = null;
+      $("#pick-status").textContent = "";
       if (state.pickMarker) { state.pickMarker.remove(); state.pickMarker = null; }
     }
     form.hidden = false;
@@ -522,14 +608,16 @@
   }
 
   // ---------- router ----------
-  const SECTIONS = { "screen-main": "גלו", "screen-event": "פרטי אירוע", "screen-post": "פרסום אירוע" };
+  const SECTIONS = {
+    "screen-main": "גלו", "screen-event": "פרטי אירוע", "screen-post": "פרסום אירוע", "screen-accessibility": "נגישות",
+  };
 
   function show(id) {
     $$(".screen").forEach((s) => { s.hidden = s.id !== id; });
     $("#brand-section").textContent = SECTIONS[id] || "";
     $("#topbar-back").hidden = id !== "screen-event";
     $$(".nav-item").forEach((a) => {
-      const on = (a.dataset.nav === "post") === (id === "screen-post") && id !== "screen-event";
+      const on = (a.dataset.nav === "post" ? "screen-post" : "screen-main") === id;
       a.classList.toggle("active", on);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
@@ -543,13 +631,34 @@
       show("screen-event");
       renderEvent(decodeURIComponent(h.slice(8)));
     } else if (h === "#/post") {
+      document.title = "פרסום אירוע פרטי – Gather";
       resetPostForm();
       show("screen-post");
       ensurePickMap();
+    } else if (h === "#/accessibility") {
+      document.title = "הצהרת נגישות – Gather";
+      show("screen-accessibility");
     } else {
       show("screen-main");
       renderMain();
     }
+  }
+
+  // After in-page navigation, move focus to the new screen's heading (not on first load).
+  function onNavigate() {
+    route();
+    const heading = $(".screen:not([hidden]) h1");
+    if (heading) heading.focus({ preventScroll: true });
+  }
+
+  // ---------- accessibility statement ----------
+  // Contact details come from config.js; without them the placeholder in index.html stays.
+  function renderA11yContact() {
+    const c = (window.GATHER_CONFIG || {}).A11Y_CONTACT || {};
+    const rows = [["שם", c.name], ["טלפון", c.phone], ["אימייל", c.email]].filter((r) => r[1]);
+    if (!rows.length) return;
+    $("#a11y-contact").innerHTML =
+      `<ul>${rows.map(([label, value]) => `<li>${label}: <bdi>${esc(value)}</bdi></li>`).join("")}</ul>`;
   }
 
   // ---------- greeting ----------
@@ -589,7 +698,8 @@
       state.freeOnly = !state.freeOnly;
       renderMain();
     });
-    window.addEventListener("hashchange", route);
+    window.addEventListener("hashchange", onNavigate);
+    renderA11yContact();
 
     $("#list").innerHTML = '<p class="muted loading">טוען אירועים…</p>';
     try {
