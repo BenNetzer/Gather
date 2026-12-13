@@ -94,7 +94,7 @@ create table if not exists public.contact_messages (
   name        text        not null check (char_length(name)    between 1 and 80),
   contact     text        not null check (char_length(contact) between 3 and 120),
   topic       text        not null default 'general'
-                          check (topic in ('general', 'suggestion', 'bug', 'event')),
+                          check (topic in ('general', 'suggestion', 'bug', 'accessibility', 'event')),
   message     text        not null check (char_length(message) between 1 and 2000),
   handled     boolean     not null default false,
   created_at  timestamptz not null default now()

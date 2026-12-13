@@ -6,6 +6,9 @@
   const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
   const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 
+  // Screen-reader note for links with target="_blank".
+  const NEW_TAB = '<span class="sr-only"> (נפתח בחלון חדש)</span>';
+
   const $ = (sel) => document.querySelector(sel);
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
@@ -18,13 +21,39 @@
     events: [],
     venues: [],
     filter: null,
+    freeOnly: false,
     view: store.get("gather_view") || "list",
     map: null,
     markers: null,
+    selectedId: null,
     pickMap: null,
     pickMarker: null,
     picked: null,
   };
+
+  // Inline SVG icons (stroke-based, inherit currentColor).
+  const ICONS = {
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    ticket: '<path d="M3 9a2 2 0 0 0 0 6v3h18v-3a2 2 0 0 1 0-6V6H3zM13 6v2M13 11v2M13 16v2"/>',
+    map: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+    nav: '<path d="m3 11 18-8-8 18-2-8-8-2z"/>',
+    compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2z"/>',
+    doc: '<path d="M14 3H6v18h12V7l-4-4zM14 3v4h4M9 13h6M9 17h6"/>',
+    external: '<path d="M14 4h6v6M20 4 10 14M18 14v6H4V6h6"/>',
+    back: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    chevron: '<path d="m15 6-6 6 6 6"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+    calAdd: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/>',
+    check: '<path d="m5 12 5 5 9-10"/>',
+    shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/>',
+    info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    wallet: '<path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zM3 7l12-4v4M16 13h.01"/>',
+  };
+  const icon = (name, cls) =>
+    `<svg class="icon${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
   // ---------- helpers ----------
   function esc(s) {
@@ -44,9 +73,12 @@
     return state.events.filter((e) => D.endOf(e) > now);
   }
 
+  function inFilter(filter, now) {
+    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free));
+  }
+
   function visible() {
-    const now = new Date();
-    return upcoming(now).filter((e) => D.inRange(e, state.filter, now));
+    return inFilter(state.filter, new Date());
   }
 
   function timeText(ev) {
@@ -57,8 +89,18 @@
 
   function priceBadge(ev) {
     return ev.is_free
-      ? '<span class="badge badge-free">חינם</span>'
-      : `<span class="badge">${esc(ev.price_text || "בתשלום")}</span>`;
+      ? '<span class="badge badge-free">כניסה חופשית</span>'
+      : `<span class="badge badge-paid">${esc(ev.price_text || "בתשלום")}</span>`;
+  }
+
+  function tagBadges(ev) {
+    return `${priceBadge(ev)}
+      ${ev.origin === "private" ? '<span class="badge badge-private">אירוע פרטי</span>' : ""}
+      ${ev.sample ? '<span class="badge badge-sample">דוגמה</span>' : ""}`;
+  }
+
+  function placeText(ev) {
+    return ev.venue_name || ev.address || "";
   }
 
   // ---------- default filter ----------
@@ -70,16 +112,33 @@
 
   // ---------- main screen ----------
   function renderChips() {
+    const now = new Date();
     $$(".chip").forEach((b) => {
       const on = b.dataset.filter === state.filter;
       b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", on);
+      b.setAttribute("aria-pressed", on);
+      const label = b.dataset.label || (b.dataset.label = b.textContent.trim());
+      b.innerHTML = on
+        ? `${esc(label)} <span class="pill-count">${inFilter(b.dataset.filter, now).length}</span>`
+        : esc(label);
     });
     $$(".toggle-btn").forEach((b) => {
       const on = b.dataset.view === state.view;
       b.classList.toggle("active", on);
-      b.setAttribute("aria-selected", on);
+      b.setAttribute("aria-pressed", on);
     });
+    $("#free-only").setAttribute("aria-pressed", state.freeOnly);
+  }
+
+  function cardHtml(ev) {
+    return `
+      <a class="card" href="#/event/${encodeURIComponent(ev.id)}">
+        <div class="card-time">${icon("clock", "icon-sm")}<span>${esc(timeText(ev))}</span></div>
+        <h3 class="card-title">${esc(ev.title)}</h3>
+        ${placeText(ev) ? `<div class="card-place">${icon("pin", "icon-sm")}<span>${esc(placeText(ev))}</span></div>` : ""}
+        <div class="card-tags">${tagBadges(ev)}</div>
+        <span class="card-go">${icon("chevron")}</span>
+      </a>`;
   }
 
   function renderList(list) {
@@ -93,47 +152,111 @@
         html += `<h2 class="day">${esc(D.dayLabel(ev.start_time))}</h2>`;
         lastDay = day;
       }
-      html += `
-        <a class="card" href="#/event/${encodeURIComponent(ev.id)}">
-          <div class="card-time">${esc(timeText(ev))}</div>
-          <div class="card-body">
-            <div class="card-title">${esc(ev.title)}</div>
-            <div class="card-place">${esc(ev.venue_name || ev.address || "")}</div>
-            <div class="card-tags">
-              ${priceBadge(ev)}
-              ${ev.origin === "private" ? '<span class="badge badge-private">אירוע פרטי</span>' : ""}
-              ${ev.sample ? '<span class="badge badge-sample">דוגמה</span>' : ""}
-            </div>
-          </div>
-        </a>`;
+      html += cardHtml(ev);
     }
     el.innerHTML = html;
   }
 
+  function addZoom(map) {
+    L.control.zoom({ zoomInTitle: "הגדלת המפה", zoomOutTitle: "הקטנת המפה" }).addTo(map);
+  }
+
+  // Screen-reader name for a map pin. Leaflet's `alt` only applies to <img> icons, and
+  // setIcon() replaces the element, so this is set again whenever the icon changes.
+  function labelMarker(m) {
+    const el = m.getElement();
+    if (el) el.setAttribute("aria-label", `${m.ev.title}, ${D.dayLabel(m.ev.start_time)}, ${placeText(m.ev)}`);
+  }
+
+  function markerFor(id) {
+    let found = null;
+    if (state.markers) state.markers.eachLayer((m) => { if (String(m.ev.id) === id) found = m; });
+    return found;
+  }
+
+  // Close the map card and, if focus was inside it, return focus to its pin.
+  function closeMapCard() {
+    const card = $("#map-card");
+    const pin = markerFor(state.selectedId);
+    const hadFocus = card.contains(document.activeElement);
+    selectOnMap(null);
+    const el = pin && pin.getElement();
+    if (hadFocus && el) el.focus({ preventScroll: true });
+  }
+
   function ensureMap() {
     if (state.map) return;
-    state.map = L.map("map", { zoomControl: true }).setView(JERUSALEM, 14);
+    state.map = L.map("map", { zoomControl: false }).setView(JERUSALEM, 14);
+    addZoom(state.map);
     L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(state.map);
     state.markers = L.layerGroup().addTo(state.map);
+    state.map.on("click", () => selectOnMap(null));
+    // Keyboard: Enter or Space on a focused pin opens its card. Handled here because Leaflet's own
+    // Enter→click also reaches the map's click handler above, which closes the card again.
+    state.map.getContainer().addEventListener("keydown", (k) => {
+      if (k.key !== "Enter" && k.key !== " ") return;
+      let hit = null;
+      state.markers.eachLayer((m) => { if (m.getElement() === k.target) hit = m; });
+      if (!hit) return;
+      k.preventDefault();
+      k.stopPropagation();
+      selectOnMap(hit.ev, true);
+    });
+  }
+
+  function pinIcon(ev, selected) {
+    const cls = "pin" + (ev.is_free ? " free" : "") + (selected ? " selected" : "");
+    return L.divIcon({
+      className: "",
+      html: `<div class="${cls}"><span></span></div>`,
+      iconSize: [36, 36],
+      iconAnchor: [18, 36],
+    });
+  }
+
+  // focusCard: move keyboard focus into the card (when the user picked a pin).
+  function selectOnMap(ev, focusCard) {
+    state.selectedId = ev ? String(ev.id) : null;
+    const card = $("#map-card");
+    state.markers.eachLayer((m) => {
+      m.setIcon(pinIcon(m.ev, String(m.ev.id) === state.selectedId));
+      labelMarker(m);
+    });
+    if (!ev) { card.hidden = true; card.innerHTML = ""; return; }
+    card.innerHTML = `
+      <button class="map-card-close" type="button" aria-label="סגירת פרטי האירוע">${icon("close")}</button>
+      <div class="card-tags">${tagBadges(ev)}</div>
+      <div class="card-time" style="margin-top:10px">${icon("clock", "icon-sm")}<span>${esc(D.dayLabel(ev.start_time))} · ${esc(timeText(ev))}</span></div>
+      <h3 class="card-title">${esc(ev.title)}</h3>
+      ${placeText(ev) ? `<div class="card-place">${icon("pin", "icon-sm")}<span>${esc(placeText(ev))}</span></div>` : ""}
+      <div class="map-card-actions">
+        <a class="btn btn-primary" href="#/event/${encodeURIComponent(ev.id)}">לפרטים ${icon("chevron")}</a>
+      </div>`;
+    card.querySelector(".map-card-close").addEventListener("click", closeMapCard);
+    card.onkeydown = (k) => { if (k.key === "Escape") closeMapCard(); };
+    card.hidden = false;
+    if (focusCard) card.querySelector(".map-card-actions a").focus({ preventScroll: true });
   }
 
   function renderMap(list) {
     ensureMap();
     state.markers.clearLayers();
     const pts = [];
+    const stillThere = list.find((e) => String(e.id) === state.selectedId);
     for (const ev of list) {
       if (typeof ev.lat !== "number" || typeof ev.lng !== "number") continue;
-      const m = L.marker([ev.lat, ev.lng]);
-      m.bindPopup(
-        `<a class="pop" href="#/event/${encodeURIComponent(ev.id)}">
-           <strong>${esc(ev.title)}</strong><br>
-           ${esc(D.dayLabel(ev.start_time))} · ${esc(timeText(ev))}<br>
-           <span>${esc(ev.venue_name || ev.address || "")}</span>
-         </a>`
-      );
+      const m = L.marker([ev.lat, ev.lng], {
+        icon: pinIcon(ev, String(ev.id) === state.selectedId),
+        title: ev.title,
+        keyboard: true,
+      });
+      m.ev = ev;
+      m.on("click", (e) => { L.DomEvent.stopPropagation(e); selectOnMap(ev, true); });
       m.addTo(state.markers);
+      labelMarker(m);
       pts.push([ev.lat, ev.lng]);
     }
+    selectOnMap(stillThere || null);
     // Leaflet needs a size recalculation after the container is unhidden.
     setTimeout(() => {
       state.map.invalidateSize();
@@ -155,9 +278,12 @@
     } else {
       notice.hidden = true;
     }
+    $("#results-status").textContent = !list.length ? notice.textContent
+      : list.length === 1 ? "מוצג אירוע אחד" : `מוצגים ${list.length} אירועים`;
     const isMap = state.view === "map";
+    $("#screen-main").classList.toggle("is-map", isMap);
     $("#list").hidden = isMap;
-    $("#map").hidden = !isMap;
+    $("#map-wrap").hidden = !isMap;
     if (isMap) renderMap(list); else renderList(list);
   }
 
@@ -166,43 +292,132 @@
     const el = $("#screen-event");
     const ev = state.events.find((e) => String(e.id) === id);
     if (!ev) {
-      el.innerHTML = `<a href="#/" class="back">→ חזרה</a><h1>האירוע לא נמצא</h1>
-        <p class="muted">ייתכן שהאירוע כבר עבר או הוסר.</p>`;
+      el.innerHTML = `<a href="#/" class="back">${icon("back", "icon-sm")} חזרה לאירועים</a>
+        <h1 class="page-title" tabindex="-1">האירוע לא נמצא</h1>
+        <p class="lead">ייתכן שהאירוע כבר עבר או הוסר.</p>`;
+      document.title = "האירוע לא נמצא – Gather";
       return;
     }
     const src = safeUrl(ev.source_url);
     const pay = safeUrl(ev.payment_link);
     const hasPt = typeof ev.lat === "number" && typeof ev.lng === "number";
-    const nav = hasPt
-      ? `https://www.google.com/maps/search/?api=1&query=${ev.lat},${ev.lng}`
-      : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((ev.address || ev.venue_name || "") + " ירושלים")}`;
+    const q = hasPt ? `${ev.lat},${ev.lng}` : encodeURIComponent((ev.address || ev.venue_name || "") + " ירושלים");
+    const gmaps = `https://www.google.com/maps/search/?api=1&query=${q}`;
+    const waze = hasPt
+      ? `https://waze.com/ul?ll=${ev.lat},${ev.lng}&navigate=yes`
+      : `https://waze.com/ul?q=${q}&navigate=yes`;
     const past = D.endOf(ev) <= new Date();
+    const isPrivate = ev.origin === "private";
 
     el.innerHTML = `
-      <a href="#/" class="back">→ חזרה</a>
-      ${ev.sample ? '<span class="badge badge-sample">דוגמה</span>' : ""}
-      <h1>${esc(ev.title)}</h1>
-      ${past ? '<p class="notice">האירוע הזה כבר הסתיים.</p>' : ""}
-      <dl class="facts">
-        <dt>מתי</dt><dd>${esc(D.dayLabel(ev.start_time))} · ${esc(timeText(ev))}</dd>
-        <dt>איפה</dt><dd>${esc(ev.venue_name || "")}${ev.venue_name && ev.address ? "<br>" : ""}<span class="muted">${esc(ev.address || "")}</span></dd>
-        <dt>מחיר</dt><dd>${ev.is_free ? "חינם" : esc(ev.price_text || "בתשלום")}</dd>
-      </dl>
-      ${ev.origin === "private" && ev.description ? `<p class="desc">${esc(ev.description)}</p>` : ""}
-      <div class="actions">
-        ${ev.origin !== "private" && src ? `<a class="btn btn-primary" href="${esc(src)}" target="_blank" rel="noopener">למקור${ev.source_name ? " · " + esc(ev.source_name) : ""} ↗</a>` : ""}
-        ${pay ? `<a class="btn btn-primary" href="${esc(pay)}" target="_blank" rel="noopener">לתשלום ↗</a>` : ""}
-        <a class="btn btn-ghost" href="${esc(nav)}" target="_blank" rel="noopener">פתח בניווט ↗</a>
+      <a href="#/" class="back">${icon("back", "icon-sm")} חזרה לאירועים</a>
+      <div class="event-tags">
+        ${tagBadges(ev)}
+        ${past ? '<span class="badge badge-past">האירוע הסתיים</span>' : ""}
       </div>
-      ${hasPt ? '<div id="event-map" class="event-map"></div>' : ""}
+      <h1 class="page-title" tabindex="-1">${esc(ev.title)}</h1>
+      ${isPrivate && ev.description ? `<p class="desc">${esc(ev.description)}</p>` : ""}
+
+      <div class="panel panel-low">
+        <dl class="facts">
+          <div class="fact">
+            <span class="fact-icon">${icon("calendar")}</span>
+            <div><dt>מתי</dt>
+              <dd><div class="fact-main">${esc(D.dayLabel(ev.start_time))}</div>
+                <div class="fact-sub">${esc(timeText(ev))}</div></dd></div>
+          </div>
+          <div class="fact">
+            <span class="fact-icon">${icon("pin")}</span>
+            <div><dt>איפה</dt>
+              <dd><div class="fact-main">${esc(ev.venue_name || ev.address || "")}</div>
+                ${ev.venue_name && ev.address ? `<div class="fact-sub">${esc(ev.address)}</div>` : ""}</dd></div>
+          </div>
+          <div class="fact">
+            <span class="fact-icon${ev.is_free ? " ok" : ""}">${icon("ticket")}</span>
+            <div><dt>כניסה</dt>
+              <dd><div class="fact-main">${ev.is_free ? "כניסה חופשית" : esc(ev.price_text || "בתשלום")}</div>
+                ${ev.is_free ? '<div class="fact-sub">בלי כרטיס מראש</div>' : ""}</dd></div>
+          </div>
+        </dl>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><span>${icon("map")} מיקום</span></div>
+        ${hasPt ? '<div id="event-map" class="event-map" role="region" aria-label="מפת מיקום האירוע"></div>' : ""}
+        <div class="btn-row">
+          <a class="btn btn-secondary" href="${esc(gmaps)}" target="_blank" rel="noopener">${icon("compass", "icon-sm")} Google Maps${NEW_TAB}</a>
+          <a class="btn btn-secondary" href="${esc(waze)}" target="_blank" rel="noopener">${icon("nav", "icon-sm")} Waze${NEW_TAB}</a>
+        </div>
+      </div>
+
+      <div class="panel panel-low">
+        <div class="panel-head"><span>${icon("shield")} מקור המידע</span></div>
+        <div class="source-row">
+          ${icon("doc")}
+          <div>
+            <div class="source-title">${isPrivate ? "אירוע שפורסם על ידי משתמש" : "נאסף ממקור ציבורי" + (ev.source_name ? " · " + esc(ev.source_name) : "")}</div>
+            <div class="fact-sub">${isPrivate ? "עבר אישור של צוות Gather לפני הפרסום." : "כדאי לוודא את הפרטים במקור לפני שיוצאים."}</div>
+          </div>
+        </div>
+        ${!isPrivate && src ? `<a class="link-row" href="${esc(src)}" target="_blank" rel="noopener"><span>לעמוד המקורי${NEW_TAB}</span>${icon("external", "icon-sm")}</a>` : ""}
+      </div>
+
+      <div class="actions">
+        ${pay ? `<a class="btn btn-primary btn-lg" href="${esc(pay)}" target="_blank" rel="noopener">${icon("wallet")} לתשלום${NEW_TAB}</a>` : ""}
+        ${past ? "" : `<button type="button" class="btn ${pay ? "btn-secondary" : "btn-primary btn-lg"}" id="add-cal">${icon("calAdd")} הוספה ליומן</button>`}
+        <button type="button" class="btn btn-secondary" id="share-ev">${icon("share")} שיתוף האירוע</button>
+      </div>
     `;
     if (hasPt) {
-      const m = L.map("event-map", { zoomControl: false, dragging: false, scrollWheelZoom: false })
+      const m = L.map("event-map", { zoomControl: false, dragging: false, scrollWheelZoom: false, keyboard: false, attributionControl: true })
         .setView([ev.lat, ev.lng], 16);
       L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(m);
-      L.marker([ev.lat, ev.lng]).addTo(m);
+      L.marker([ev.lat, ev.lng], { icon: pinIcon(ev, false), interactive: false, keyboard: false }).addTo(m);
     }
+    const cal = $("#add-cal");
+    if (cal) cal.addEventListener("click", () => downloadIcs(ev));
+    $("#share-ev").addEventListener("click", (e) => shareEvent(ev, e.currentTarget));
     document.title = ev.title + " – Gather";
+  }
+
+  // ---------- calendar & share ----------
+  function icsDate(d) {
+    return new Date(d).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  }
+  function icsText(s) {
+    return String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  }
+
+  function downloadIcs(ev) {
+    const lines = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gather//Jerusalem//HE", "BEGIN:VEVENT",
+      `UID:${icsText(ev.id)}@gather`,
+      `DTSTAMP:${icsDate(new Date())}`,
+      `DTSTART:${icsDate(ev.start_time)}`,
+      `DTEND:${icsDate(D.endOf(ev))}`,
+      `SUMMARY:${icsText(ev.title)}`,
+      `LOCATION:${icsText([ev.venue_name, ev.address].filter(Boolean).join(", "))}`,
+      ev.origin === "private" && ev.description ? `DESCRIPTION:${icsText(ev.description)}` : "",
+      "END:VEVENT", "END:VCALENDAR",
+    ].filter(Boolean);
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "gather-event.ics";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 0);
+  }
+
+  async function shareEvent(ev, btn) {
+    const url = location.href;
+    try {
+      if (navigator.share) { await navigator.share({ title: ev.title, url }); return; }
+      await navigator.clipboard.writeText(url);
+      const old = btn.innerHTML;
+      btn.innerHTML = `${icon("check")} הקישור הועתק`;
+      setTimeout(() => { btn.innerHTML = old; }, 2000);
+    } catch (e) { /* user cancelled or clipboard blocked */ }
   }
 
   // ---------- posting form ----------
@@ -212,9 +427,39 @@
     dl.innerHTML = state.venues.map((v) => `<option value="${esc(v.name)}">`).join("");
 
     // Choosing a known venue fills the pin.
+    const syncVenueChips = () => {
+      const val = form.address.value.trim();
+      $$(".quick-chip").forEach((c) => c.classList.toggle("active", c.dataset.name === val));
+    };
     form.address.addEventListener("change", () => {
       const v = state.venues.find((x) => x.name === form.address.value.trim());
       if (v) setPick(v.lat, v.lng, true);
+      syncVenueChips();
+    });
+    form.address.addEventListener("input", syncVenueChips);
+
+    // Quick picks: a few known venues as one-tap chips.
+    const chips = $("#venue-chips");
+    chips.innerHTML = state.venues.slice(0, 6)
+      .map((v) => `<button type="button" class="quick-chip" data-name="${esc(v.name)}">${esc(v.name)}</button>`)
+      .join("");
+    chips.addEventListener("click", (e) => {
+      const b = e.target.closest(".quick-chip");
+      if (!b) return;
+      const v = state.venues.find((x) => x.name === b.dataset.name);
+      if (!v) return;
+      form.address.value = v.name;
+      setPick(v.lat, v.lng, true);
+      syncVenueChips();
+    });
+
+    // Live character counters.
+    $$(".counter").forEach((c) => {
+      const input = document.getElementById(c.dataset.for);
+      const update = () => { c.textContent = `${input.value.length}/${input.maxLength}`; };
+      input.addEventListener("input", update);
+      input.form.addEventListener("reset", () => setTimeout(update, 0));
+      update();
     });
 
     form.querySelectorAll('input[name="price"]').forEach((r) =>
@@ -226,12 +471,19 @@
     const today = new Date();
     form.date.min = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 
+    // Keyboard alternative to clicking the map.
+    $("#pick-center").addEventListener("click", () => {
+      const c = state.pickMap.getCenter();
+      setPick(c.lat, c.lng, false);
+    });
+
     form.addEventListener("submit", onSubmit);
   }
 
   function ensurePickMap() {
     if (state.pickMap) { setTimeout(() => state.pickMap.invalidateSize(), 0); return; }
-    state.pickMap = L.map("pick-map").setView(JERUSALEM, 14);
+    state.pickMap = L.map("pick-map", { zoomControl: false }).setView(JERUSALEM, 14);
+    addZoom(state.pickMap);
     L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(state.pickMap);
     state.pickMap.on("click", (e) => setPick(e.latlng.lat, e.latlng.lng, false));
     setTimeout(() => state.pickMap.invalidateSize(), 0);
@@ -239,9 +491,10 @@
 
   function setPick(lat, lng, pan) {
     state.picked = { lat: +lat.toFixed(6), lng: +lng.toFixed(6) };
+    $("#pick-status").textContent = `המיקום סומן על המפה (${state.picked.lat}, ${state.picked.lng}).`;
     if (!state.pickMap) return;
     if (state.pickMarker) state.pickMarker.setLatLng([lat, lng]);
-    else state.pickMarker = L.marker([lat, lng]).addTo(state.pickMap);
+    else state.pickMarker = L.marker([lat, lng], { alt: "המיקום שסומן", keyboard: false }).addTo(state.pickMap);
     if (pan) state.pickMap.setView([lat, lng], 16);
   }
 
@@ -261,25 +514,49 @@
     const err = $("#form-error");
     const f = (n) => (form[n].value || "").trim();
     const problems = [];
+    const invalid = [];
+    const missing = (el, label) => { problems.push(label); invalid.push(el); };
+    form.querySelectorAll("[aria-describedby='form-error']").forEach((el) => {
+      el.removeAttribute("aria-invalid");
+      el.removeAttribute("aria-describedby");
+    });
 
-    if (!f("title")) problems.push("שם האירוע");
-    if (!f("date")) problems.push("תאריך");
-    if (!f("start")) problems.push("שעת התחלה");
-    if (!f("address")) problems.push("כתובת");
-    if (!state.picked) problems.push("סימון על המפה");
-    if (!f("description")) problems.push("תיאור");
-    if (!f("contact")) problems.push("פרטי קשר");
+    if (!f("title")) missing(form["title"], "שם האירוע");
+    if (!f("date")) missing(form["date"], "תאריך");
+    if (!f("start")) missing(form["start"], "שעת התחלה");
+    if (!f("address")) missing(form["address"], "כתובת");
+    if (!state.picked) missing($("#pick-center"), "סימון על המפה");
+    if (!f("description")) missing(form["description"], "תיאור");
+    if (!f("contact")) missing(form["contact"], "פרטי קשר");
 
     let msg = problems.length ? "חסרים: " + problems.join(", ") : "";
     if (!msg && f("date") && f("start")) {
       const start = new Date(toIso(f("date"), f("start")));
-      if (start <= new Date()) msg = "מועד האירוע חייב להיות בעתיד.";
-      if (!msg && f("end") && f("end") <= f("start")) msg = "שעת הסיום חייבת להיות אחרי שעת ההתחלה.";
+      if (start <= new Date()) {
+        msg = "מועד האירוע חייב להיות בעתיד.";
+        invalid.push(form.date, form.start);
+      }
+      if (!msg && f("end") && f("end") <= f("start")) {
+        msg = "שעת הסיום חייבת להיות אחרי שעת ההתחלה.";
+        invalid.push(form.end);
+      }
     }
     const paid = form.price.value === "paid";
-    if (!msg && paid && f("payment_link") && !safeUrl(f("payment_link"))) msg = "קישור התשלום אינו תקין.";
+    if (!msg && paid && f("payment_link") && !safeUrl(f("payment_link"))) {
+      msg = "קישור התשלום אינו תקין. הזינו כתובת מלאה שמתחילה ב-https://";
+      invalid.push(form.payment_link);
+    }
 
-    if (msg) { err.textContent = msg; err.hidden = false; return; }
+    if (msg) {
+      err.hidden = false;
+      err.textContent = msg;
+      invalid.forEach((el) => {
+        if (el.tagName !== "BUTTON") el.setAttribute("aria-invalid", "true");
+        el.setAttribute("aria-describedby", "form-error");
+      });
+      invalid[0].focus();
+      return;
+    }
     err.hidden = true;
 
     const btn = form.querySelector('button[type="submit"]');
@@ -301,11 +578,13 @@
       });
       form.hidden = true;
       const done = $("#post-done");
-      done.innerHTML = `<h2>תודה! 🎉</h2>
-        <p>האירוע נשלח לצוות ויפורסם לאחר אישור.</p>
+      done.innerHTML = `<div class="done-icon">${icon("check")}</div>
+        <h2 tabindex="-1">תודה! האירוע נשלח</h2>
+        <p class="lead">הצוות יעבור עליו, והוא יפורסם לאחר אישור.</p>
         ${Data.useSupabase ? "" : '<p class="muted">(מצב הדגמה: האירוע נשמר רק בדפדפן הזה.)</p>'}
         <a class="btn btn-primary" href="#/">חזרה לאירועים</a>`;
       done.hidden = false;
+      done.querySelector("h2").focus();
     } catch (ex) {
       err.textContent = "השליחה נכשלה. נסו שוב בעוד רגע.";
       err.hidden = false;
@@ -321,6 +600,7 @@
       form.reset();
       $("#paid-fields").hidden = true;
       state.picked = null;
+      $("#pick-status").textContent = "";
       if (state.pickMarker) { state.pickMarker.remove(); state.pickMarker = null; }
     }
     form.hidden = false;
@@ -333,19 +613,35 @@
     const form = e.target;
     const err = $("#contact-error");
     const f = (n) => (form[n].value || "").trim();
+    form.querySelectorAll("[aria-describedby='contact-error']").forEach((el) => {
+      el.removeAttribute("aria-invalid");
+      el.removeAttribute("aria-describedby");
+    });
 
     if (f("website")) return; // honeypot filled → bot, silently drop
 
     const problems = [];
-    if (!f("name")) problems.push("שם");
-    if (!f("contact")) problems.push("אימייל או טלפון");
-    if (!f("message")) problems.push("הודעה");
+    const invalid = [];
+    const missing = (name, label) => { problems.push(label); invalid.push(form[name]); };
+    if (!f("name")) missing("name", "שם");
+    if (!f("contact")) missing("contact", "אימייל או טלפון");
+    if (!f("message")) missing("message", "הודעה");
     let msg = problems.length ? "חסרים: " + problems.join(", ") : "";
     const c = f("contact");
     if (!msg && !/^\S+@\S+\.\S+$/.test(c) && !/^[+\d][\d\s-]{7,}$/.test(c)) {
       msg = "נא להזין אימייל או מספר טלפון תקינים.";
+      invalid.push(form.contact);
     }
-    if (msg) { err.textContent = msg; err.hidden = false; return; }
+    if (msg) {
+      err.hidden = false;
+      err.textContent = msg;
+      invalid.forEach((el) => {
+        el.setAttribute("aria-invalid", "true");
+        el.setAttribute("aria-describedby", "contact-error");
+      });
+      invalid[0].focus();
+      return;
+    }
     err.hidden = true;
 
     const btn = form.querySelector('button[type="submit"]');
@@ -356,11 +652,13 @@
       });
       form.hidden = true;
       const done = $("#contact-done");
-      done.innerHTML = `<h2>תודה, ${esc(f("name"))}!</h2>
-        <p>ההודעה התקבלה. נחזור אליכם בהקדם.</p>
+      done.innerHTML = `<div class="done-icon">${icon("check")}</div>
+        <h2 tabindex="-1">תודה, ${esc(f("name"))}!</h2>
+        <p class="lead">ההודעה התקבלה. נחזור אליכם בהקדם.</p>
         ${Data.useSupabase ? "" : '<p class="muted">(מצב הדגמה: ההודעה נשמרה רק בדפדפן הזה.)</p>'}
         <a class="btn btn-primary" href="#/">חזרה לאירועים</a>`;
       done.hidden = false;
+      done.querySelector("h2").focus();
     } catch (ex) {
       err.textContent = "השליחה נכשלה. נסו שוב בעוד רגע.";
       err.hidden = false;
@@ -378,8 +676,20 @@
   }
 
   // ---------- router ----------
+  const SECTIONS = {
+    "screen-main": "גלו", "screen-event": "פרטי אירוע", "screen-post": "פרסום אירוע", "screen-accessibility": "נגישות",
+    "screen-contact": "צרו קשר",
+  };
+
   function show(id) {
     $$(".screen").forEach((s) => { s.hidden = s.id !== id; });
+    $("#brand-section").textContent = SECTIONS[id] || "";
+    $("#topbar-back").hidden = id !== "screen-event";
+    $$(".nav-item").forEach((a) => {
+      const on = (a.dataset.nav === "post" ? "screen-post" : "screen-main") === id;
+      a.classList.toggle("active", on);
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
     window.scrollTo(0, 0);
   }
 
@@ -390,20 +700,64 @@
       show("screen-event");
       renderEvent(decodeURIComponent(h.slice(8)));
     } else if (h === "#/post") {
+      document.title = "פרסום אירוע פרטי – Gather";
       resetPostForm();
       show("screen-post");
       ensurePickMap();
     } else if (h === "#/contact") {
+      document.title = "צרו קשר – Gather";
       resetContactForm();
       show("screen-contact");
+    } else if (h === "#/accessibility") {
+      document.title = "הצהרת נגישות – Gather";
+      show("screen-accessibility");
     } else {
       show("screen-main");
       renderMain();
     }
   }
 
+  // After in-page navigation, move focus to the new screen's heading (not on first load).
+  function onNavigate() {
+    route();
+    const heading = $(".screen:not([hidden]) h1");
+    if (heading) heading.focus({ preventScroll: true });
+  }
+
+  // ---------- accessibility statement ----------
+  // Contact details come from config.js; without them the placeholder in index.html stays.
+  function renderA11yContact() {
+    const c = (window.GATHER_CONFIG || {}).A11Y_CONTACT || {};
+    const rows = [["שם", c.name], ["טלפון", c.phone], ["אימייל", c.email]].filter((r) => r[1]);
+    if (!rows.length) return;
+    $("#a11y-contact").innerHTML =
+      `<ul>${rows.map(([label, value]) => `<li>${label}: <bdi>${esc(value)}</bdi></li>`).join("")}</ul>`;
+  }
+
+  // ---------- greeting ----------
+  // Hour in Jerusalem, so the greeting matches local time regardless of the device's time zone.
+  function jerusalemHour(d) {
+    const h = new Intl.DateTimeFormat("en-GB", {
+      hour: "numeric", hourCycle: "h23", timeZone: "Asia/Jerusalem",
+    }).format(d);
+    return parseInt(h, 10);
+  }
+
+  // 05:00–11:59 morning, 12:00–16:59 noon, otherwise evening.
+  function greetingFor(hour) {
+    if (hour >= 5 && hour < 12) return "בוקר טוב ☀️";
+    if (hour >= 12 && hour < 17) return "צהריים טובים 🌤️";
+    return "ערב טוב 🌙";
+  }
+
+  function updateGreeting() {
+    $("#greeting").textContent = greetingFor(jerusalemHour(new Date()));
+  }
+
   // ---------- boot ----------
   async function boot() {
+    updateGreeting();
+    setInterval(updateGreeting, 60 * 1000);
     $$(".chip").forEach((b) => b.addEventListener("click", () => {
       state.filter = b.dataset.filter;
       renderMain();
@@ -413,7 +767,12 @@
       store.set("gather_view", state.view);
       renderMain();
     }));
-    window.addEventListener("hashchange", route);
+    $("#free-only").addEventListener("click", () => {
+      state.freeOnly = !state.freeOnly;
+      renderMain();
+    });
+    window.addEventListener("hashchange", onNavigate);
+    renderA11yContact();
 
     $("#list").innerHTML = '<p class="muted loading">טוען אירועים…</p>';
     try {
