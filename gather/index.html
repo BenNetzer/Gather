@@ -38,7 +38,6 @@
     <!-- Main screen: filter + list/map -->
     <section id="screen-main" class="screen">
       <div class="hero">
-        <p id="greeting" class="greeting"></p>
         <h1 class="hero-title" tabindex="-1">מה קורה בירושלים</h1>
       </div>
 
@@ -184,6 +183,56 @@
       <div id="post-done" class="done" hidden></div>
     </section>
 
+    <!-- Contact form (messages to the app owners) -->
+    <section id="screen-contact" class="screen" hidden>
+      <p class="kicker">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v12H8l-4 4V5z"/></svg>
+        צרו קשר
+      </p>
+      <h1 class="page-title" tabindex="-1">כתבו לנו</h1>
+      <p class="lead">שאלה, הצעה, תקלה או אירוע שפספסנו? כתבו לנו ונחזור אליכם.</p>
+
+      <form id="contact-form" novalidate>
+        <p class="fineprint fineprint-start">שדות המסומנים ב-* הם שדות חובה.</p>
+
+        <div class="field">
+          <label for="c-name">שם <b>*</b></label>
+          <input id="c-name" name="name" required maxlength="80" autocomplete="name">
+        </div>
+
+        <div class="field">
+          <div class="field-head"><label for="c-contact">אימייל או טלפון לחזרה <b>*</b></label><span class="field-note">לא יוצג באתר</span></div>
+          <input id="c-contact" name="contact" required maxlength="120" autocomplete="email" dir="auto">
+        </div>
+
+        <div class="field">
+          <label for="c-topic">נושא</label>
+          <select id="c-topic" name="topic">
+            <option value="general">שאלה כללית</option>
+            <option value="suggestion">הצעה / רעיון</option>
+            <option value="bug">דיווח על תקלה</option>
+            <option value="accessibility">בעיית נגישות</option>
+            <option value="event">אירוע / מקום שחסר באתר</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <div class="field-head"><label for="c-message">הודעה <b>*</b></label><span class="counter" data-for="c-message"></span></div>
+          <textarea id="c-message" name="message" required maxlength="2000" rows="5"></textarea>
+        </div>
+
+        <!-- Honeypot: hidden from people and screen readers, bots tend to fill it -->
+        <div class="hp" aria-hidden="true"><label>אתר<input name="website" tabindex="-1" autocomplete="off"></label></div>
+
+        <p id="contact-error" class="error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary btn-block btn-lg">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7z"/></svg>
+          שליחה
+        </button>
+      </form>
+      <div id="contact-done" class="done" hidden></div>
+    </section>
+
     <!-- Accessibility statement. Keep it true: update it when accessibility changes. -->
     <section id="screen-accessibility" class="screen statement" hidden>
       <a href="#/" class="back"><span aria-hidden="true">→</span> חזרה</a>
@@ -216,14 +265,14 @@
       </ul>
 
       <h2>נתקלתם בבעיית נגישות?</h2>
-      <p>כתבו לנו באיזה מסך הייתם, מה ניסיתם לעשות ובאיזה דפדפן או טכנולוגיה מסייעת השתמשתם.</p>
+      <p>כתבו לנו באיזה מסך הייתם, מה ניסיתם לעשות ובאיזה דפדפן או טכנולוגיה מסייעת השתמשתם. אפשר לכתוב לנו ב<a href="#/contact">טופס יצירת הקשר</a> (נושא: "בעיית נגישות").</p>
       <div id="a11y-contact"><p>פרטי הקשר לפניות נגישות עדיין לא פורסמו. הם יתווספו כאן לפני השקת האתר.</p></div>
 
       <p class="muted">ההצהרה עודכנה ב-29 בנובמבר 2026.</p>
     </section>
   </main>
 
-  <footer class="footer">Gather · פרויקט קורס · <a href="#/accessibility">הצהרת נגישות</a></footer>
+  <footer class="footer">Gather · פרויקט קורס · <a href="#/contact">צרו קשר</a> · <a href="#/accessibility">הצהרת נגישות</a></footer>
 
   <nav class="bottom-nav" aria-label="ניווט ראשי">
     <a href="#/" class="nav-item" data-nav="main">
