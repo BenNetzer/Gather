@@ -93,6 +93,39 @@ class HtmlToTextTest(unittest.TestCase):
         self.assertEqual(fetch.follow_links(src, links), ["https://x/shows/1/a", "https://x/shows/2/b"])
 
 
+class TrimTest(unittest.TestCase):
+    DAY = "תפריט\nשני | 14.12.26\n18:00\nכרטיסים\nסרט [link: https://x/event/2]\nלתכנית החודשית\nראשון |13.12.26\n21:00\nסרט היום"
+
+    def test_from_to_keeps_only_the_block(self):
+        rules = [{"from": r"^\S+ \| \d{1,2}\.\d{1,2}\.\d{2}$", "to": "^לתכנית החודשית"}]
+        text, problems = fetch.trim_text(self.DAY, rules, "https://x/day")
+        self.assertEqual(text, "שני | 14.12.26\n18:00\nכרטיסים\nסרט [link: https://x/event/2]")
+        self.assertEqual(problems, [])
+
+    def test_missing_marker_keeps_page_and_reports(self):
+        text, problems = fetch.trim_text(self.DAY, [{"from": "^לא קיים$"}], "https://x/day")
+        self.assertEqual(text, self.DAY)                 # never lose events to a layout change
+        self.assertEqual(len(problems), 1)
+
+    def test_url_filter_and_drop_blocks(self):
+        page = "כותרת\nעכשיו:\nתערוכה\nארכיון:\nישן 1\nארכיון:\nישן 2\nבקרוב:\nאירוע"
+        rules = [{"url": "/events", "split": "^[^\\[\\]]{2,40}:$", "drop": "^ארכיון:$"}]
+        self.assertEqual(fetch.trim_text(page, rules, "https://x/events")[0],
+                         "כותרת\nעכשיו:\nתערוכה\nבקרוב:\nאירוע")
+        self.assertEqual(fetch.trim_text(page, rules, "https://x/other")[0], page)
+
+    def test_follow_uses_only_links_in_kept_part(self):
+        page = ('<a href="/shows/1/a">a</a><p>START</p><a href="/shows/2/b">b</a><p>END</p>'
+                '<a href="/shows/3/c">c</a>')
+        src = {"id": "s", "name": "s", "url": "https://x/list",
+               "follow": {"pattern": r"/shows/\d+/", "max": 5}, "trim": [{"from": "^START$", "to": "^END$"}]}
+        f, web = fetcher_for({"https://x/robots.txt": "", "https://x/list": page,
+                              "https://x/shows/2/b": "<p>START</p><p>show</p>"})
+        body, urls, errors = fetch.snapshot_source(src, f, TODAY)
+        self.assertEqual(urls, ["https://x/list", "https://x/shows/2/b"])
+        self.assertEqual(errors, [])
+
+
 class FetcherTest(unittest.TestCase):
     def test_robots_disallow_is_respected(self):
         f, web = fetcher_for({"https://x/robots.txt": "User-agent: *\nDisallow: /private/\n",

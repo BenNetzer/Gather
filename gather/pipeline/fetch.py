@@ -248,6 +248,45 @@ def follow_links(src, links):
     return seen[: int(f.get("max") or 20)]
 
 
+LINK_URL = re.compile(r"\[link: ([^\]]*)\]")
+
+
+def _first(lines, rx, start=0):
+    return next((i for i in range(start, len(lines)) if rx.search(lines[i])), None)
+
+
+def trim_text(text, rules, url):
+    """Apply a source's "trim" rules (sources.json) to one page's text, so the extraction step
+    reads only the part that lists events. Returns (text, problems). Rule keys:
+      url          regex; apply the rule only to pages whose URL matches
+      from, to     keep lines from the first line matching `from` up to (not including) the
+                   next line matching `to` (or the end). If `from` is missing, the page is kept
+                   whole and a problem is reported: better too much text than lost events.
+      split, drop  lines matching `split` start blocks; drop each block whose first line
+                   matches `drop` (e.g. a whole archive entry)."""
+    lines, problems = text.split("\n"), []
+    for r in rules or []:
+        if r.get("url") and not re.search(r["url"], url):
+            continue
+        if r.get("from"):
+            start = _first(lines, re.compile(r["from"]))
+            if start is None:
+                problems.append(f"{url}: trim marker not found, page kept whole: {r['from']}")
+                continue
+            end = _first(lines, re.compile(r["to"]), start + 1) if r.get("to") else None
+            lines = lines[start:end]
+        if r.get("split") and r.get("drop"):
+            split, drop = re.compile(r["split"]), re.compile(r["drop"])
+            kept, dropping = [], False
+            for line in lines:
+                if split.search(line):
+                    dropping = bool(drop.search(line))
+                if not dropping:
+                    kept.append(line)
+            lines = kept
+    return "\n".join(lines), problems
+
+
 def snapshot_source(src, fetcher, today):
     """Fetch one source. Returns (snapshot_text, urls_fetched, errors)."""
     sections, fetched, errors = [], [], []
@@ -261,6 +300,10 @@ def snapshot_source(src, fetcher, today):
             errors.append(f"{url}: {type(e).__name__}: {e}")
             continue
         text, links, events = html_to_text(html, url)
+        if src.get("trim"):
+            text, problems = trim_text(text, src["trim"], url)
+            errors.extend(problems)
+            links = LINK_URL.findall(text)      # follow only links in the kept part
         fetched.append(url)
         sections.append(f"=== PAGE {url} ===\n{text}")
         if events:
