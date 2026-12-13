@@ -5,6 +5,7 @@
 !/.claude/
 /.claude/*
 !/.claude/agents/
+!/.claude/commands/
 !/UX UI/
 !/gather/
 gather/pipeline/out/

@@ -1,5 +1,6 @@
 """Shared helpers for the Gather pipeline (stdlib only)."""
 import json
+import os
 import re
 import sys
 from datetime import date, datetime, timedelta, timezone
@@ -17,6 +18,22 @@ def utf8_stdout():
             s.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
+
+
+def load_env(path=None):
+    """Read KEY=VALUE lines from gather/pipeline/.env into os.environ (existing values win).
+    Keeps secrets such as SUPABASE_SERVICE_KEY out of the code and out of git (.env is ignored)."""
+    path = Path(path or Path(__file__).resolve().parent / ".env")
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k, v = k.strip(), v.strip().strip('"').strip("'")
+        if k and k not in os.environ:
+            os.environ[k] = v
 
 
 def read_json(path, default=None):
@@ -57,6 +74,14 @@ def normalize(text):
             w = w[1:]
         words.append(w)
     return " ".join(words)
+
+
+# Page snapshots (fetch.py) keep links as "[link: URL]"; drop them before comparing texts.
+LINK_RE = re.compile(r"\[link: [^\]]*\]")
+
+
+def strip_links(text):
+    return LINK_RE.sub(" ", str(text or ""))
 
 
 def contains_words(haystack_norm, needle_norm):
