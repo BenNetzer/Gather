@@ -607,9 +607,78 @@
     $("#post-done").hidden = true;
   }
 
+  // ---------- contact form ----------
+  async function onContactSubmit(e) {
+    e.preventDefault();
+    const form = e.target;
+    const err = $("#contact-error");
+    const f = (n) => (form[n].value || "").trim();
+    form.querySelectorAll("[aria-describedby='contact-error']").forEach((el) => {
+      el.removeAttribute("aria-invalid");
+      el.removeAttribute("aria-describedby");
+    });
+
+    if (f("website")) return; // honeypot filled → bot, silently drop
+
+    const problems = [];
+    const invalid = [];
+    const missing = (name, label) => { problems.push(label); invalid.push(form[name]); };
+    if (!f("name")) missing("name", "שם");
+    if (!f("contact")) missing("contact", "אימייל או טלפון");
+    if (!f("message")) missing("message", "הודעה");
+    let msg = problems.length ? "חסרים: " + problems.join(", ") : "";
+    const c = f("contact");
+    if (!msg && !/^\S+@\S+\.\S+$/.test(c) && !/^[+\d][\d\s-]{7,}$/.test(c)) {
+      msg = "נא להזין אימייל או מספר טלפון תקינים.";
+      invalid.push(form.contact);
+    }
+    if (msg) {
+      err.hidden = false;
+      err.textContent = msg;
+      invalid.forEach((el) => {
+        el.setAttribute("aria-invalid", "true");
+        el.setAttribute("aria-describedby", "contact-error");
+      });
+      invalid[0].focus();
+      return;
+    }
+    err.hidden = true;
+
+    const btn = form.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      await Data.submitContact({
+        name: f("name"), contact: c, topic: form.topic.value, message: f("message"),
+      });
+      form.hidden = true;
+      const done = $("#contact-done");
+      done.innerHTML = `<div class="done-icon">${icon("check")}</div>
+        <h2 tabindex="-1">תודה, ${esc(f("name"))}!</h2>
+        <p class="lead">ההודעה התקבלה. נחזור אליכם בהקדם.</p>
+        ${Data.useSupabase ? "" : '<p class="muted">(מצב הדגמה: ההודעה נשמרה רק בדפדפן הזה.)</p>'}
+        <a class="btn btn-primary" href="#/">חזרה לאירועים</a>`;
+      done.hidden = false;
+      done.querySelector("h2").focus();
+    } catch (ex) {
+      err.textContent = "השליחה נכשלה. נסו שוב בעוד רגע.";
+      err.hidden = false;
+      console.error(ex);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function resetContactForm() {
+    const form = $("#contact-form");
+    if (!$("#contact-done").hidden) form.reset();
+    form.hidden = false;
+    $("#contact-done").hidden = true;
+  }
+
   // ---------- router ----------
   const SECTIONS = {
     "screen-main": "גלו", "screen-event": "פרטי אירוע", "screen-post": "פרסום אירוע", "screen-accessibility": "נגישות",
+    "screen-contact": "צרו קשר",
   };
 
   function show(id) {
@@ -635,6 +704,10 @@
       resetPostForm();
       show("screen-post");
       ensurePickMap();
+    } else if (h === "#/contact") {
+      document.title = "צרו קשר – Gather";
+      resetContactForm();
+      show("screen-contact");
     } else if (h === "#/accessibility") {
       document.title = "הצהרת נגישות – Gather";
       show("screen-accessibility");
@@ -693,6 +766,7 @@
     }
     state.filter = defaultFilter();
     initPostForm();
+    $("#contact-form").addEventListener("submit", onContactSubmit);
     route();
   }
 

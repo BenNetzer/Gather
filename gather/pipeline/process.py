@@ -7,21 +7,51 @@ Options:
     --events PATH        existing published events (default: gather/data/events.json)
     --venues PATH        known venues (default: gather/data/venues.json)
     --out PATH           staging file (default: gather/pipeline/out/staging-<today>.json)
+    --pages DIR          page snapshots from fetch.py (out/pages/<date>): every source_text must
+                         appear in one of them, or the event is rejected (source_text_not_in_page)
+    --sources PATH       sources.json (default: next to this script), for each source's default_venue
+
+source_text may join several quotes from the same page with " … " (e.g. a show title at the
+top of a page and a date further down); each quote must appear in that page.
+An event whose venue_text is its own source's default_venue (raw "source_id") passes the venue
+check even when the page doesn't repeat the venue's name: the page is that venue's own listing.
 
 Review fields start with "_" (e.g. _venue_match, _sources, _source_text, _flags);
 publish.py strips them. To drop an event during review, delete it or set "status": "rejected".
 """
 import argparse
+import re
 from collections import Counter, OrderedDict
 from datetime import date, timedelta
+from pathlib import Path
 
 from common import (OUT, DATA, VenueIndex, contains_words, date_in_text, dedup_key,
-                    normalize, parse_date, parse_iso_dt, read_json, to_iso, utf8_stdout,
-                    write_json)
+                    normalize, parse_date, parse_iso_dt, read_json, strip_links, to_iso,
+                    utf8_stdout, write_json)
 
 
-def validate(raw, today):
-    """Return (reason, parsed_date). reason is None when the event is acceptable."""
+QUOTE_SEP = re.compile(r"\s+(?:…|\.\.\.)\s+")
+
+
+def quotes(source_text):
+    """The normalized quotes in a source_text (split on " … ")."""
+    return [q for q in (normalize(strip_links(part)) for part in QUOTE_SEP.split(str(source_text or ""))) if q]
+
+
+def default_venues(sources_path):
+    return {s["id"]: s["default_venue"] for s in read_json(sources_path, []) or [] if s.get("default_venue")}
+
+
+def load_pages(pages_dir):
+    """Normalized text of every page snapshot in a fetch.py output folder."""
+    return [normalize(strip_links(p.read_text(encoding="utf-8")))
+            for p in sorted(Path(pages_dir).glob("*.txt"))]
+
+
+def validate(raw, today, pages=None, own_venues=None):
+    """Return (reason, parsed_date). reason is None when the event is acceptable.
+    pages: normalized page snapshots; when given, source_text must be quoted from one of them.
+    own_venues: {source_id: default_venue}; that venue need not be named in source_text."""
     title = (raw.get("title") or "").strip()
     venue = (raw.get("venue_text") or raw.get("venue") or "").strip()
     src = normalize(raw.get("source_text") or "")
@@ -44,8 +74,13 @@ def validate(raw, today):
         return "title_not_in_source", d
     if not date_in_text(d, src):
         return "date_not_in_source", d
-    if not contains_words(src, normalize(venue)):
+    own = (own_venues or {}).get(raw.get("source_id"))
+    if not contains_words(src, normalize(venue)) and not (own and normalize(own) == normalize(venue)):
         return "venue_not_in_source", d
+    if pages is not None:
+        qs = quotes(raw.get("source_text"))
+        if not any(all(f" {q} " in f" {p} " for q in qs) for p in pages):
+            return "source_text_not_in_page", d
     return None, d
 
 
@@ -105,13 +140,13 @@ def merge_into(base, other):
         base["_flags"].append("merged_sources")
 
 
-def process(raws, venues, existing, today):
+def process(raws, venues, existing, today, pages=None, own_venues=None):
     """Pure function used by the CLI and the tests. Returns (staging_events, report dict)."""
     rejected = []
     kept = OrderedDict()
     merged = 0
     for raw in raws:
-        reason, d = validate(raw, today)
+        reason, d = validate(raw, today, pages, own_venues)
         if reason:
             rejected.append({"reason": reason, "title": raw.get("title"),
                              "source_name": raw.get("source_name"), "date": raw.get("date")})
@@ -182,6 +217,8 @@ def main(argv=None):
     ap.add_argument("--events", default=str(DATA / "events.json"))
     ap.add_argument("--venues", default=str(DATA / "venues.json"))
     ap.add_argument("--out")
+    ap.add_argument("--pages")
+    ap.add_argument("--sources", default=str(Path(__file__).resolve().parent / "sources.json"))
     a = ap.parse_args(argv)
 
     today = date.fromisoformat(a.today) if a.today else date.today()
@@ -192,7 +229,11 @@ def main(argv=None):
             raise SystemExit(f"{p}: expected a JSON array of events")
         raws.extend(data)
     existing = read_json(a.events, []) or []
-    staging, report = process(raws, VenueIndex.load(a.venues), existing, today)
+    pages = load_pages(a.pages) if a.pages else None
+    if pages is not None and not pages:
+        raise SystemExit(f"{a.pages}: no page snapshots (*.txt) found")
+    staging, report = process(raws, VenueIndex.load(a.venues), existing, today, pages,
+                              default_venues(a.sources))
     out = a.out or str(OUT / f"staging-{today.isoformat()}.json")
     write_json(out, staging)
     print_report(report, out)
