@@ -32,8 +32,8 @@ python -m http.server 8765 --directory gather
 | `gather/data/events.json` | Events for demo mode |
 | `gather/data/venues.json` | Venues with `name`, `aliases`, `address`, `lat`, `lng` |
 | `gather/supabase/schema.sql` | `events` table, RLS policies, column grants |
-| `gather/pipeline/` | `sources.json`, `common.py`, `process.py`, `publish.py`, `make_sample.py`; output in `pipeline/out/` |
-| `.claude/commands/collect.md` | `/collect [days]`: extraction step, writes `pipeline/out/raw-<date>.json` |
+| `gather/pipeline/` | `sources.json`, `fetch.py`, `run.py`, `common.py`, `process.py`, `publish.py`, `make_sample.py`; output in `pipeline/out/` (ignored by git) |
+| `.claude/commands/collect.md` | `/collect [date] [source ids]`: extraction step, reads page snapshots, writes `pipeline/out/raw-<date>.json` |
 
 ## Data model (`events`)
 
@@ -57,17 +57,34 @@ poster_contact, created_at`.
 - Inserts use `Prefer: return=minimal` (anon cannot read back drafts).
 - No anon UPDATE/DELETE. Drafts are approved by a team member in the Supabase Table Editor
   (`status` → `active`).
-- The `service_role` key is used only by `pipeline/publish.py` from the local environment.
+- The `service_role` key is used only by `pipeline/publish.py` from the local environment
+  (env vars or `gather/pipeline/.env`, which git ignores).
   Never put it in `js/config.js`, any file under `gather/` that is served, or anything committed.
 - Render untrusted text with `esc()` and links through `safeUrl()` in `app.js`.
 
 ## Pipeline
 
-1. `/collect` → `gather/pipeline/out/raw-<date>.json`. Precision over recall: every title, date,
-   time and venue must appear verbatim in `source_text`; never invent fields.
-2. `python gather/pipeline/process.py gather/pipeline/out/raw-<date>.json` → validates against
-   `source_text`, matches venues, builds `events` rows and `dedup_key`.
-3. `python gather/pipeline/publish.py` → publishes to Supabase (service-role key).
+Run by hand by the team member who collects (no scheduled task; only step 2 uses Claude usage;
+see `gather/README.md`):
+
+1. `python gather/pipeline/run.py fetch` → `fetch.py` downloads every `enabled` source in
+   `sources.json` into `pipeline/out/pages/<date>/<id>.txt` (links kept as `[link: URL]`, JSON-LD
+   events appended) and marks which changed since the last run (`pages/state.json`).
+   It obeys robots.txt and `Crawl-delay` (the Cinematheque asks for 180 s, so a run takes ~20 min),
+   and identifies itself honestly (`fetch.USER_AGENT`). A site that blocks it gets `enabled: false`
+   with the reason in `notes`; never work around a block.
+2. `/collect` → Claude reads the changed snapshots only and writes `pipeline/out/raw-<date>.json`.
+   Precision over recall: every field must be stated by the page; `source_text` is copied verbatim
+   (several quotes from one page joined with ` … `); never invent fields.
+3. `python gather/pipeline/run.py finish` → `process.py --pages` (rejects any `source_text` not found
+   in the snapshots, checks title/date/time/venue against it, matches venues, builds `dedup_key`),
+   then `publish.py --only-clean`: events with no review flags go live; the rest go to
+   `pipeline/out/review-<date>.json`. Writes `pipeline/out/report-<date>.md`.
+
+Held events: check them, fix or delete, then `python gather/pipeline/publish.py <review file>`.
+New source: add it to `sources.json` (with `notes` on how its page shows dates/times/venue,
+`url_pattern` + `days_ahead` for day-by-day pages, `follow` for list pages that link to detail
+pages) and its venue to `data/venues.json`. Tests: `python -m unittest discover gather/pipeline/tests`.
 
 `python gather/pipeline/make_sample.py` adds sample events; `--clear` removes them.
 
