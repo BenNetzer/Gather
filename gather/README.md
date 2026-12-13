@@ -118,7 +118,8 @@ add it to `data/venues.json` and run `finish` again) or delete the event, then r
 `python pipeline/publish.py pipeline/out/review-<date>.json`.
 
 **Sources.** In `pipeline/sources.json`, `enabled: false` turns a source off; `notes` says why and
-how its page lists events. Sources whose events appear only after JavaScript runs, or that block
+how its page lists events; `trim` cuts each page down to its event list (menus, archives and
+footers cost Claude usage in step 2 and add nothing). Sources whose events appear only after JavaScript runs, or that block
 automated clients, are off. Never try to get around a block.
 
 `python pipeline/make_sample.py` fills `data/events.json` with sample events dated from today

@@ -6,18 +6,30 @@
     "url": "https://jer-cin.org.il/he/article/4285",
     "url_pattern": "https://jer-cin.org.il/he/article/4285?date={YYYY-MM-DD}",
     "days_ahead": 7,
+    "trim": [
+      {
+        "from": "^(ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת) \\| \\d{1,2}\\.\\d{1,2}\\.\\d{2}$",
+        "to": "^לתכנית החודשית"
+      }
+    ],
     "default_venue": "סינמטק ירושלים",
     "checked": "2026-12-13",
-    "notes": "Public, no login. Server-rendered day view: one day per page, items show title, DD.MM.YY date, HH:MM time and hall (סינמטק 1/2/3). Prices appear only on some items; most screenings show no price, so leave price_text empty. fetch.py gets today plus the next 6 days via ?date=. Hall names ('סינמטק 3') are the venue text and match the alias 'הסינמטק'/'סינמטק ירושלים'. The page /he/99624 ('קורה בסינמטק') lists series with long date ranges, not screenings; not used."
+    "notes": "Public, no login. Server-rendered day view: one day per page, items show title, DD.MM.YY date, HH:MM time and hall (סינמטק 1/2/3). Prices appear only on some items; most screenings show no price, so leave price_text empty. fetch.py gets today plus the next 6 days via ?date=. Hall names ('סינמטק 3') are the venue text and match the alias 'הסינמטק'/'סינמטק ירושלים'. The page /he/99624 ('קורה בסינמטק') lists series with long date ranges, not screenings; not used. Careful: the detailed block lower on every page always shows TODAY's screenings, whatever ?date= asks for; only the short list at the top follows ?date=. trim therefore keeps just that list (from the 'שני | 14.12.26' header to 'לתכנית החודשית'): the day header, then per screening HH:MM, 'כרטיסים' and the title with its event link. Halls and free entry are not shown there: venue is the default, is_free null."
   },
   {
     "id": "hansen",
     "name": "בית הנסן",
     "enabled": true,
     "url": "https://hansen.co.il/events/",
+    "trim": [
+      {
+        "split": "^[^\\[\\]]{2,40}:$",
+        "drop": "^ארכיון:$"
+      }
+    ],
     "default_venue": "בית הנסן",
     "checked": "2026-12-13",
-    "notes": "Public, server-rendered. Lists events and exhibitions, each with a page at https://hansen.co.il/event/<slug>/. Single events have a date and time. Many items are exhibitions with a date range and no time; per the extraction rules, skip ranges with no explicit start time. No per-event prices; only set is_free when the event text says so. Some dates contain typos (an end date before its start date); skip those."
+    "notes": "Public, server-rendered. Lists events and exhibitions, each with a page at https://hansen.co.il/event/<slug>/. Single events have a date and time. Many items are exhibitions with a date range and no time; per the extraction rules, skip ranges with no explicit start time. No per-event prices; only set is_free when the event text says so. Some dates contain typos (an end date before its start date); skip those. The list page shows no times at all, and most of it is past events under 'ארכיון:'; trim drops those entries and keeps the current ones ('עכשיו בבית הנסן:'). Without times nothing here can be extracted; times are only on the event pages."
   },
   {
     "id": "bac",
@@ -60,10 +72,19 @@
     "name": "תיאטרון החאן",
     "enabled": true,
     "url": "https://www.khan.co.il/shows-list",
-    "follow": { "pattern": "^https://www\\.khan\\.co\\.il/shows/\\d+/[^/?#]+$", "max": 25 },
+    "follow": {
+      "pattern": "^https://www\\.khan\\.co\\.il/shows/\\d+/[^/?#]+$",
+      "max": 25
+    },
+    "trim": [
+      {
+        "from": "^\\[link: https://www\\.instagram\\.com/khantheatre\\]$",
+        "to": "^בניית אתרים$"
+      }
+    ],
     "default_venue": "תיאטרון החאן",
     "checked": "2026-12-13",
-    "notes": "The list page ('לוח הצגות') has show names but no dates. Each show page (/shows/<id>/<slug>, followed by fetch.py) has 'מועדי הצגות': D.MM, weekday, 'שעה: HH:MM', hall. Visiting productions are listed as 'תיאטרון החאן מארח'; their venue is still the Khan unless the page names another hall."
+    "notes": "The list page ('לוח הצגות') shows two months by month name, day number and weekday on separate lines; prefer the show pages, which give 'DD.MM | יום X' and 'שעה: HH:MM' together. Each show page (/shows/<id>/<slug>, followed by fetch.py) has 'מועדי הצגות': D.MM, weekday, 'שעה: HH:MM', hall. Visiting productions are listed as 'תיאטרון החאן מארח'; their venue is still the Khan unless the page names another hall. trim drops the site menu and footer that repeat on every page (keeps from the first Instagram link to 'בניית אתרים')."
   },
   {
     "id": "yellow-submarine",
