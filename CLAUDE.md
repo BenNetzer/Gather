@@ -10,7 +10,8 @@ listing culture/leisure events in Jerusalem for ages 20–35. The spec is
 - Frontend: plain HTML/CSS/JS, **no build step, no npm, no framework**. Leaflet for maps (CDN).
   Served by `frontend/server.py`, which generates `/js/config.js` from env vars.
 - Backend: `backend/server.py`, a JSON API over Neon (Postgres) through the Neon Data API, using an
-  anonymous Neon Auth token (never the database password). No user accounts.
+  anonymous Neon Auth token (never the database password). Posting an event requires
+  signing in (Neon Auth: email/password or Google); browsing and the contact form do not.
 - Pipeline: Python, **stdlib only** (no pip dependencies).
 - UI text is Hebrew, `dir="rtl"`. Keep new UI strings in Hebrew and layouts RTL-safe.
 - The path contains Hebrew and spaces: quote it in shell commands.
@@ -33,6 +34,7 @@ Tests: `python backend/tests/test_api.py` and `python -m unittest discover backe
 |---|---|
 | `frontend/public/index.html` | Single page; hash routes `#/` (list + map), `#/event/<id>`, `#/post`, `#/contact`, `#/accessibility` |
 | `frontend/public/js/data.js` | `GatherData`: `loadEvents`, `loadVenues`, `submitPrivate`, `submitContact` (call the backend) |
+| `frontend/public/js/auth.js` | `GatherAuth`: sign-in through Neon Auth; only posting needs an account |
 | `frontend/public/js/dates.js`, `app.js`, `a11y.js` | Date helpers; UI, filters, map, forms, router; accessibility menu |
 | `frontend/public/js/contact-info.js` | Contact shown in the accessibility statement |
 | `backend/server.py` | `/health`, `GET /api/events`, `GET /api/venues`, `POST /api/events`, `POST /api/contact` |
@@ -58,7 +60,7 @@ poster_contact, created_at`.
 
 - Visitors (`anonymous` and `authenticated` roles) may SELECT only `status='active'` rows and **never
   `poster_contact`**; `PUBLIC_COLS` in `backend/server.py` must stay in sync with the SELECT grant in `schema.sql`.
-- Visitors may INSERT only `origin='private'`, `status='draft'`, and only the columns
+- Only signed-in users may INSERT events, only `origin='private'`, `status='draft'`, and only the columns
   `clean_submission` builds. A new form field must be added there and to the INSERT grant.
 - Inserts use `Prefer: return=minimal` (visitors cannot read back drafts).
 - No visitor UPDATE/DELETE. Drafts are approved by a team member in the Neon Console Tables page
@@ -105,5 +107,5 @@ JSON with `ensure_ascii=False` (real Hebrew, not `\u05..` escapes).
 ## Deployment
 
 Each folder has a `Dockerfile`; deploy as two Railway services, `frontend` (root `/frontend`,
-variable `API_URL`) and `backend` (root `/backend`, variables `NEON_DATA_API_URL`, `NEON_AUTH_URL`,
+variables `API_URL`, `NEON_AUTH_URL`) and `backend` (root `/backend`, variables `NEON_DATA_API_URL`, `NEON_AUTH_URL`,
 `ALLOWED_ORIGINS`). `dev` branch → dev environment, `main` → production.

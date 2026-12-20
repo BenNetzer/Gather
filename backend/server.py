@@ -4,7 +4,7 @@ Endpoints:
     GET  /health        -> {"ok": true, "mode": "neon" | "demo"}
     GET  /api/events    -> active upcoming events
     GET  /api/venues    -> known venues
-    POST /api/events    -> private event submission (no account needed, saved as draft)
+    POST /api/events    -> private event submission (signed-in users, saved as draft)
     POST /api/contact   -> contact form message (write only)
 
 Environment:
@@ -12,8 +12,8 @@ Environment:
     ALLOWED_ORIGINS                    comma-separated frontend origins allowed by CORS
     PORT                               default 8000
 
-The backend holds no database password. It calls the Neon Data API with an anonymous
-visitor token, so row-level security in neon/schema.sql still applies.
+The backend holds no database password. It calls the Neon Data API with the visitor's
+(anonymous) or signed-in user's token, so row-level security in neon/schema.sql still applies.
 """
 import json
 import os
@@ -186,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and origin in config()[2]:
             self.send_header("Access-Control-Allow-Origin", origin)
-            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Vary", "Origin")
         self.send_header("Cache-Control", "no-store")
@@ -220,6 +220,12 @@ class Handler(BaseHTTPRequestHandler):
         if path not in POST_ROUTES:
             return self._send(404, {"error": "not found"})
         table, clean = POST_ROUTES[path]
+        token = None
+        if table == "/events" and neon_mode():       # posting an event needs an account
+            auth = self.headers.get("Authorization", "")
+            token = auth[7:].strip() if auth.startswith("Bearer ") else ""
+            if not token:
+                return self._send(401, {"error": "sign in required"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length <= MAX_BODY:
@@ -230,9 +236,14 @@ class Handler(BaseHTTPRequestHandler):
         if not neon_mode():
             return self._send(201, {"demo": True})   # nothing is stored in demo mode
         try:
-            as_visitor(table, row)
+            if token:
+                data_api(table, token, row)
+            else:
+                as_visitor(table, row)
         except urllib.error.HTTPError as err:
             self.log_error("insert failed: %s %s", err.code, err.read()[:500])
+            if token and err.code in (401, 403):
+                return self._send(401, {"error": "sign in required"})
             return self._send(502, {"error": "upstream error"})
         except (OSError, ValueError, KeyError) as err:
             self.log_error("insert failed: %r", err)

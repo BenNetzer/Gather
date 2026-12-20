@@ -32,6 +32,7 @@
         <span class="brand-city">ירושלים</span>
       </span>
     </a>
+    <button type="button" id="sign-out" class="link-btn sign-out" hidden>התנתקות</button>
   </header>
 
   <main id="app" tabindex="-1">
@@ -82,6 +83,30 @@
       </p>
       <h1 class="page-title" tabindex="-1">פרסום אירוע קהילתי</h1>
       <p class="lead">מוכרים בחצר? מעבירים סדנה בבית? ג'אם בסלון? ספרו לנו. האירוע יפורסם לאחר אישור הצוות.</p>
+
+      <!-- Sign in / sign up: shown instead of the form to visitors who are not signed in -->
+      <div id="auth-panel" class="auth" hidden>
+        <p>כדי לפרסם אירוע צריך להתחבר. הגלישה באתר פתוחה לכולם.</p>
+        <button type="button" id="google-btn" class="btn btn-secondary btn-block">המשך עם Google</button>
+        <p class="muted auth-or">או עם אימייל</p>
+        <form id="auth-form" novalidate>
+          <div class="field" id="auth-name" hidden>
+            <label for="a-name">שם <b>*</b></label>
+            <input id="a-name" name="name" maxlength="60" autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="a-email">אימייל <b>*</b></label>
+            <input id="a-email" type="email" name="email" autocomplete="email" dir="ltr">
+          </div>
+          <div class="field">
+            <label for="a-password">סיסמה <b>*</b></label>
+            <input id="a-password" type="password" name="password" autocomplete="current-password" dir="ltr">
+          </div>
+          <p id="auth-error" class="error" role="alert" hidden></p>
+          <button type="submit" class="btn btn-primary btn-block">התחברות</button>
+        </form>
+        <button type="button" id="auth-mode" class="link-btn">אין לכם חשבון? הרשמה</button>
+      </div>
 
       <form id="post-form" novalidate>
         <p class="fineprint fineprint-start">שדות המסומנים ב-* הם שדות חובה.</p>
@@ -314,6 +339,7 @@
   <script src="js/config.js"></script>
   <script src="js/contact-info.js"></script>
   <script src="js/dates.js"></script>
+  <script src="js/auth.js"></script>
   <script src="js/data.js"></script>
   <script src="js/app.js"></script>
 

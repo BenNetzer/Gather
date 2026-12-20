@@ -43,7 +43,7 @@ python frontend/server.py
 
 1. יוצרים פרויקט Neon, ומפעילים בו Neon Auth ו-Data API (בלי default grants).
 2. מריצים את `backend/neon/schema.sql`.
-3. מגדירים לשירות `backend` את `NEON_DATA_API_URL`, `NEON_AUTH_URL` ו-`ALLOWED_ORIGINS` (כתובת ה-frontend), ולשירות `frontend` את `API_URL`.
+3. מגדירים לשירות `backend` את `NEON_DATA_API_URL`, `NEON_AUTH_URL` ו-`ALLOWED_ORIGINS` (כתובת ה-frontend), ולשירות `frontend` את `API_URL` ו-`NEON_AUTH_URL`. מוסיפים את כתובת ה-frontend ל-trusted domains ב-Neon Auth.
 
 **אישור אירוע פרטי:** ב-Neon Console, בעמוד Tables, משנים את `status` מ-`draft` ל-`active`. הודעות מטופס "צרו קשר" נמצאות בטבלה `contact_messages`.
 
@@ -60,7 +60,7 @@ python frontend/server.py
 ## אבטחה
 
 - מבקרים קוראים רק אירועים פעילים, ואף פעם לא את פרטי הקשר של מי שהעלה אירוע.
-- מבקרים מוסיפים רק טיוטות פרטיות והודעות קשר. אין הרשאת עריכה או מחיקה.
+- פרסום אירוע דורש התחברות, ונשמר כטיוטה בלבד. הודעות קשר אפשר לשלוח בלי חשבון. אין הרשאת עריכה או מחיקה.
 - `DATABASE_URL` משמש רק את `publish.py` מהמחשב המקומי. **אסור** להכניס אותו לריפו או לשירותים.
 
 ## ענפים
