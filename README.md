@@ -10,14 +10,15 @@
 
 - **רשימה ומפה:** אירועים קרובים מוצגים ברשימה ועל מפת Leaflet, עם סינון לפי תאריך ותג "חינם" לאירועים ללא תשלום.
 - **דף אירוע:** כותרת, מועד, מקום, מחיר, קישור למקור וקישור לתשלום כשיש.
-- **העלאת אירוע פרטי:** טופס ששומר את האירוע כטיוטה (`draft`). חבר צוות מאשר אותו ב-Supabase, ורק אז הוא מופיע באתר.
+- **העלאת אירוע פרטי:** טופס ששומר את האירוע כטיוטה (`draft`). חבר צוות מאשר אותו ב-Neon, ורק אז הוא מופיע באתר.
 - **איסוף אוטומטי:** pipeline שאוסף אירועים ממקורות ציבוריים, מאמת אותם מול טקסט המקור, מסיר כפילויות ומפרסם.
 
 ## מבנה הריפו
 
 | תיקייה או קובץ | תוכן |
 |---|---|
-| [`gather/`](gather/) | קוד האפליקציה: אתר סטטי, סכמת Supabase ו-pipeline. מדריך ההתקנה נמצא ב-[`gather/README.md`](gather/README.md) |
+| [`frontend/`](frontend/) | האתר (HTML, CSS, JavaScript) והשרת שמגיש אותו |
+| [`backend/`](backend/) | API, סכמת Neon ו-pipeline לאיסוף אירועים |
 | [`UX UI/`](UX%20UI/) | עיצובים: מסכים (PNG), אבות טיפוס ב-HTML ומערכת העיצוב [`DESIGN.md`](UX%20UI/DESIGN.md) |
 | [`CLAUDE.md`](CLAUDE.md) | הנחיות עבודה לפרויקט: מבנה, מודל נתונים וכללי אבטחה |
 
@@ -25,24 +26,42 @@
 
 - **צד לקוח:** HTML, CSS ו-JavaScript רגילים, בלי שלב build, בלי npm ובלי framework. האתר בעברית ובכיוון RTL.
 - **מפות:** Leaflet מ-CDN.
-- **שרת:** Supabase בחבילה החינמית, דרך ה-REST API (PostgREST) ישירות מהדפדפן, עם Row Level Security.
+- **שרת:** Python (ספרייה סטנדרטית) מעל Neon Data API, עם Row Level Security.
+- **פריסה:** שני שירותים ב-Railway: `frontend` ו-`backend`.
 - **Pipeline:** Python עם הספרייה הסטנדרטית בלבד.
 
 ## הרצה מקומית
 
 ```bash
-python -m http.server 8765 --directory gather
+python backend/server.py    # מגדירים ALLOWED_ORIGINS=http://localhost:8765
+python frontend/server.py
 ```
 
-אחר כך פותחים את <http://localhost:8765>. פתיחה של `index.html` ישירות מהדיסק (`file://`) לא תעבוד.
+אחר כך פותחים את <http://localhost:8765>. בלי משתני הסביבה של Neon האתר רץ ב**מצב הדגמה**: האירועים נקראים מ-`backend/data/events.json`, וטפסים לא נשמרים.
 
-כש-`gather/js/config.js` ריק, האתר רץ ב**מצב הדגמה**: הוא קורא את האירועים מ-`gather/data/events.json`, ולא צריך חשבון Supabase. ההוראות לחיבור Supabase, לאישור אירועים ולהרצת ה-pipeline נמצאות ב-[`gather/README.md`](gather/README.md).
+## חיבור ל-Neon
+
+1. יוצרים פרויקט Neon, ומפעילים בו Neon Auth ו-Data API (בלי default grants).
+2. מריצים את `backend/neon/schema.sql`.
+3. מגדירים לשירות `backend` את `NEON_DATA_API_URL`, `NEON_AUTH_URL` ו-`ALLOWED_ORIGINS` (כתובת ה-frontend), ולשירות `frontend` את `API_URL`.
+
+**אישור אירוע פרטי:** ב-Neon Console, בעמוד Tables, משנים את `status` מ-`draft` ל-`active`. הודעות מטופס "צרו קשר" נמצאות בטבלה `contact_messages`.
+
+## איסוף אירועים
+
+מריצים משורש הריפו:
+
+1. `python backend/pipeline/run.py fetch` - מוריד את דפי המקורות (כ-20 דקות, לפי robots.txt).
+2. `/collect` ב-Claude Code - מחלץ אירועים מהדפים שהשתנו.
+3. `python backend/pipeline/run.py finish` - מאמת מול טקסט המקור ומפרסם את מה שעבר. השאר ממתין ב-`backend/pipeline/out/review-<date>.json`, ואחרי תיקון מפרסמים עם `python backend/pipeline/publish.py <הקובץ>`.
+
+כדי לפרסם ל-Neon מגדירים `DATABASE_URL` בסביבה או ב-`backend/pipeline/.env` (לא נכנס ל-git). בלעדיו מתעדכן `events.json` בלבד. `make_sample.py` מוסיף אירועי דוגמה, ו-`--clear` מסיר אותם.
 
 ## אבטחה
 
-- המפתח הציבורי (anon) יכול לקרוא רק אירועים פעילים, ואף פעם לא את פרטי הקשר של מי שהעלה אירוע.
-- המפתח הציבורי יכול להוסיף רק טיוטות פרטיות. אין לו הרשאה לערוך או למחוק.
-- מפתח ה-`service_role` משמש רק את `pipeline/publish.py` מהמחשב המקומי. **אסור** להכניס אותו לריפו או לקבצים שהאתר מגיש.
+- מבקרים קוראים רק אירועים פעילים, ואף פעם לא את פרטי הקשר של מי שהעלה אירוע.
+- מבקרים מוסיפים רק טיוטות פרטיות והודעות קשר. אין הרשאת עריכה או מחיקה.
+- `DATABASE_URL` משמש רק את `publish.py` מהמחשב המקומי. **אסור** להכניס אותו לריפו או לשירותים.
 
 ## ענפים
 
