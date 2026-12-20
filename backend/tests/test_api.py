@@ -81,6 +81,13 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(self.call("/api/events", submission())[0], 201)
         self.assertEqual(self.call("/api/events", submission(title=""))[0], 400)
 
+    def test_post_needs_token_in_neon_mode(self):
+        os.environ["NEON_DATA_API_URL"] = os.environ["NEON_AUTH_URL"] = "http://127.0.0.1:1"
+        try:
+            self.assertEqual(self.call("/api/events", submission())[0], 401)
+        finally:
+            del os.environ["NEON_DATA_API_URL"], os.environ["NEON_AUTH_URL"]
+
     def test_contact(self):
         msg = {"name": "דנה", "contact": "dana@example.com", "topic": "bug", "message": "א" * 2000}
         self.assertEqual(self.call("/api/contact", msg)[0], 201)

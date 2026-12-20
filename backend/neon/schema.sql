@@ -4,10 +4,12 @@
 -- Safe to re-run: drops and recreates the policies, grants and indexes (the tables are kept).
 --
 -- Access model
---   anonymous / authenticated (the site's visitors, through the backend):
+--   anonymous (visitors, through the backend with a Neon Auth anonymous token):
 --     SELECT  only rows with status = 'active', and never the poster_contact column
---     INSERT  only private submissions: origin = 'private' AND status = 'draft'
---     no UPDATE, no DELETE
+--     no INSERT into events, no UPDATE or DELETE
+--   authenticated (signed-in users; sign-up is open to anyone):
+--     SELECT  the same as visitors
+--     INSERT  only private submissions: origin = 'private' AND status = 'draft', as themselves
 --   database owner (pipeline/publish.py and the Neon Console) bypasses RLS.
 
 create extension if not exists pgcrypto;  -- gen_random_uuid() (built in on PG13+, harmless otherwise)
@@ -44,13 +46,9 @@ create index if not exists events_status_idx     on public.events (status);
 -- ---------------------------------------------------------------------------
 alter table public.events enable row level security;
 
--- An earlier schema filled user_id from a signed-in user; the site has no accounts now.
-do $$ begin
-  if exists (select 1 from information_schema.columns
-             where table_schema = 'public' and table_name = 'events' and column_name = 'user_id') then
-    alter table public.events alter column user_id drop default;
-  end if;
-end $$;
+-- Who posted a private event; filled from the signed-in user's token, not sent by the site.
+alter table public.events add column if not exists user_id text default (auth.user_id());
+alter table public.events alter column user_id set default (auth.user_id());
 
 drop policy if exists "public reads active events"    on public.events;
 drop policy if exists "public submits private drafts" on public.events;
@@ -64,8 +62,8 @@ create policy "public reads active events"
 create policy "public submits private drafts"
   on public.events
   for insert
-  to anonymous, authenticated
-  with check (origin = 'private' and status = 'draft');
+  to authenticated
+  with check (origin = 'private' and status = 'draft' and user_id = (select auth.user_id()));
 
 -- No UPDATE / DELETE policies → those are denied by RLS.
 
@@ -83,7 +81,7 @@ grant select (
 grant insert (
   title, description, start_time, end_time, venue_name, address, lat, lng,
   is_free, price_text, payment_link, poster_contact, origin, status
-) on public.events to anonymous, authenticated;
+) on public.events to authenticated;
 
 -- ===========================================================================
 -- Contact form ("צרו קשר") — messages to the app owners

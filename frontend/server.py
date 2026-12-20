@@ -1,8 +1,10 @@
 """Gather frontend server (stdlib only): serves public/ and generates js/config.js.
 
 Environment:
-    API_URL   backend base URL (default http://localhost:8000); public by design
-    PORT      default 8765
+    API_URL         backend base URL (default http://localhost:8000)
+    NEON_AUTH_URL   Neon Auth URL; empty = no accounts (demo mode)
+    PORT            default 8765
+Both URLs are public by design.
 """
 import json
 import os
@@ -14,7 +16,10 @@ PUBLIC = Path(__file__).resolve().parent / "public"
 
 
 def config_js():
-    cfg = {"API_URL": os.environ.get("API_URL", "http://localhost:8000").rstrip("/")}
+    cfg = {
+        "API_URL": os.environ.get("API_URL", "http://localhost:8000").rstrip("/"),
+        "NEON_AUTH_URL": os.environ.get("NEON_AUTH_URL", "").rstrip("/"),
+    }
     return f"window.GATHER_CONFIG = {json.dumps(cfg)};\n".encode("utf-8")
 
 

@@ -417,6 +417,14 @@ textarea { resize: vertical; min-height: 110px; }
 .done h2 { font-size: 1.5rem; line-height: 1.875rem; margin: 0 0 6px; }
 .done .btn { margin-top: 16px; }
 
+/* ---------- sign in ---------- */
+.sign-out { margin-inline-start: auto; flex: none; }
+.link-btn { border: 0; background: none; padding: 10px 0; font: inherit; font-size: 0.875rem; font-weight: 600; color: var(--primary-text); text-decoration: underline; cursor: pointer; }
+.auth { display: flex; flex-direction: column; gap: 14px; max-width: 420px; }
+.auth p { margin: 0; }
+.auth-or { text-align: center; font-size: 0.875rem; }
+.auth .link-btn { align-self: center; }
+
 /* ---------- footer ---------- */
 .footer {
   text-align: center; color: var(--muted); font-size: 0.8125rem;

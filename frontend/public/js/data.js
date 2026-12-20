@@ -30,18 +30,30 @@ window.GatherData = (function () {
     return res.ok ? res.json() : [];
   }
 
+  function signedOut() {
+    const err = new Error("not signed in");
+    err.code = "SIGNED_OUT";
+    return err;
+  }
+
   // Resolves to { demo } — in demo mode the backend validates but stores nothing.
-  async function post(path, body) {
-    const res = await api(path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+  async function post(path, body, token) {
+    const headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    const res = await api(path, { method: "POST", headers, body: JSON.stringify(body) });
+    if (res.status === 401) throw signedOut();
     if (!res.ok) throw new Error("API " + res.status + ": " + (await res.text()));
     return res.json();
   }
 
-  const submitPrivate = (ev) => post("/api/events", ev);
+  // Posting an event needs an account; the contact form does not.
+  async function submitPrivate(ev) {
+    if (!window.GatherAuth.enabled) return post("/api/events", ev);
+    const token = await window.GatherAuth.token();
+    if (!token) throw signedOut();
+    return post("/api/events", ev, token);
+  }
+
   const submitContact = (msg) => post("/api/contact", msg);
 
   return { loadEvents, loadVenues, submitPrivate, submitContact };
