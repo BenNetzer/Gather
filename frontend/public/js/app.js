@@ -2,6 +2,7 @@
 (function () {
   const D = window.GatherDates;
   const Data = window.GatherData;
+  const Auth = window.GatherAuth;
   const JERUSALEM = [31.778, 35.218];
   const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
   const TILE_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -562,7 +563,7 @@
     const btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     try {
-      await Data.submitPrivate({
+      const sent = await Data.submitPrivate({
         title: f("title"),
         description: f("description"),
         start_time: toIso(f("date"), f("start")),
@@ -581,11 +582,12 @@
       done.innerHTML = `<div class="done-icon">${icon("check")}</div>
         <h2 tabindex="-1">תודה! האירוע נשלח</h2>
         <p class="lead">הצוות יעבור עליו, והוא יפורסם לאחר אישור.</p>
-        ${Data.useSupabase ? "" : '<p class="muted">(מצב הדגמה: האירוע נשמר רק בדפדפן הזה.)</p>'}
+        ${sent.demo ? '<p class="muted">(מצב הדגמה: האירוע לא נשמר.)</p>' : ""}
         <a class="btn btn-primary" href="#/">חזרה לאירועים</a>`;
       done.hidden = false;
       done.querySelector("h2").focus();
     } catch (ex) {
+      if (ex.code === "SIGNED_OUT") { showPostAccess(); return; }
       err.textContent = "השליחה נכשלה. נסו שוב בעוד רגע.";
       err.hidden = false;
       console.error(ex);
@@ -603,8 +605,89 @@
       $("#pick-status").textContent = "";
       if (state.pickMarker) { state.pickMarker.remove(); state.pickMarker = null; }
     }
-    form.hidden = false;
     $("#post-done").hidden = true;
+  }
+
+  // The form for signed-in users (and in demo mode), the sign-in panel for everyone else.
+  function showPostAccess() {
+    const allowed = !Auth.enabled || Boolean(Auth.user());
+    $("#auth-panel").hidden = allowed;
+    $("#post-form").hidden = !allowed || !$("#post-done").hidden;
+    if (allowed) ensurePickMap();
+  }
+
+  // ---------- sign in ----------
+  const AUTH_ERRORS = {
+    INVALID_EMAIL_OR_PASSWORD: "אימייל או סיסמה שגויים.",
+    INVALID_EMAIL: "כתובת האימייל אינה תקינה.",
+    PASSWORD_TOO_SHORT: "הסיסמה קצרה מדי (לפחות 8 תווים).",
+    PASSWORD_TOO_LONG: "הסיסמה ארוכה מדי.",
+    USER_ALREADY_EXISTS: "כבר קיים חשבון עם האימייל הזה. נסו להתחבר.",
+    USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "כבר קיים חשבון עם האימייל הזה. נסו להתחבר.",
+    NO_SESSION: "הדפדפן לא שמר את ההתחברות. ייתכן שהוא חוסם עוגיות של צד שלישי.",
+  };
+
+  function authError(ex) {
+    const err = $("#auth-error");
+    err.textContent = (ex && AUTH_ERRORS[ex.code]) || "ההתחברות נכשלה. נסו שוב בעוד רגע.";
+    err.hidden = false;
+    if (ex) console.error(ex);
+  }
+
+  function initAuth() {
+    const form = $("#auth-form");
+    const submit = form.querySelector('button[type="submit"]');
+    let signingUp = false;
+
+    $("#auth-mode").addEventListener("click", () => {
+      signingUp = !signingUp;
+      $("#auth-name").hidden = !signingUp;
+      form.password.autocomplete = signingUp ? "new-password" : "current-password";
+      submit.textContent = signingUp ? "הרשמה" : "התחברות";
+      $("#auth-mode").textContent = signingUp ? "יש לכם חשבון? התחברות" : "אין לכם חשבון? הרשמה";
+      $("#auth-error").hidden = true;
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = form.elements.namedItem("name").value.trim();
+      const email = form.email.value.trim();
+      const password = form.password.value;
+      const err = $("#auth-error");
+      if (!email || !password || (signingUp && !name)) {
+        err.textContent = "מלאו את כל השדות.";
+        err.hidden = false;
+        return;
+      }
+      err.hidden = true;
+      submit.disabled = true;
+      try {
+        if (signingUp) await Auth.signUp(name, email, password);
+        else await Auth.signIn(email, password);
+        form.reset();
+      } catch (ex) {
+        authError(ex);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    $("#google-btn").addEventListener("click", async () => {
+      try {
+        store.set("gather_after_login", "1");
+        await Auth.signInWithGoogle();
+      } catch (ex) {
+        authError(ex);
+      }
+    });
+
+    $("#sign-out").addEventListener("click", () => Auth.signOut().catch(console.error));
+
+    Auth.onChange((user) => {
+      $("#sign-out").hidden = !user;
+      $("#sign-out").title = user ? user.email : "";
+      if (!$("#screen-post").hidden) showPostAccess();
+    });
   }
 
   // ---------- contact form ----------
@@ -647,7 +730,7 @@
     const btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     try {
-      await Data.submitContact({
+      const sent = await Data.submitContact({
         name: f("name"), contact: c, topic: form.topic.value, message: f("message"),
       });
       form.hidden = true;
@@ -655,7 +738,7 @@
       done.innerHTML = `<div class="done-icon">${icon("check")}</div>
         <h2 tabindex="-1">תודה, ${esc(f("name"))}!</h2>
         <p class="lead">ההודעה התקבלה. נחזור אליכם בהקדם.</p>
-        ${Data.useSupabase ? "" : '<p class="muted">(מצב הדגמה: ההודעה נשמרה רק בדפדפן הזה.)</p>'}
+        ${sent.demo ? '<p class="muted">(מצב הדגמה: ההודעה לא נשמרה.)</p>' : ""}
         <a class="btn btn-primary" href="#/">חזרה לאירועים</a>`;
       done.hidden = false;
       done.querySelector("h2").focus();
@@ -703,7 +786,7 @@
       document.title = "פרסום אירוע פרטי – Gather";
       resetPostForm();
       show("screen-post");
-      ensurePickMap();
+      showPostAccess();
     } else if (h === "#/contact") {
       document.title = "צרו קשר – Gather";
       resetContactForm();
@@ -725,9 +808,9 @@
   }
 
   // ---------- accessibility statement ----------
-  // Contact details come from config.js; without them the placeholder in index.html stays.
+  // Contact details come from contact-info.js; without them the placeholder in index.html stays.
   function renderA11yContact() {
-    const c = (window.GATHER_CONFIG || {}).A11Y_CONTACT || {};
+    const c = window.GATHER_A11Y_CONTACT || {};
     const rows = [["שם", c.name], ["טלפון", c.phone], ["אימייל", c.email]].filter((r) => r[1]);
     if (!rows.length) return;
     $("#a11y-contact").innerHTML =
@@ -767,6 +850,13 @@
     state.filter = defaultFilter();
     initPostForm();
     $("#contact-form").addEventListener("submit", onContactSubmit);
+    initAuth();
+    await Auth.init();
+    // Back from Google: return to the posting screen.
+    if (store.get("gather_after_login")) {
+      store.set("gather_after_login", "");
+      if (Auth.user()) location.hash = "#/post";
+    }
     route();
   }
 

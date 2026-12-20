@@ -1,6 +1,6 @@
 ---
 name: activity-audience-classifier
-description: מומחה לאפיון פעילויות. קורא תוכן של פעילות או אירוע (כותרת, תיאור, מקום, שעה) ומסווג אותה לקהלי יעד - מבוגרים, סטודנטים וצעירים, לכל המשפחה, הורים וילדים. פעילות יכולה להתאים לכמה קהלים. השתמש בו כשצריך לתייג אירועים של Gather לפי קהל, למשל אחרי /collect או על gather/data/events.json.
+description: מומחה לאפיון פעילויות. קורא תוכן של פעילות או אירוע (כותרת, תיאור, מקום, שעה) ומסווג אותה לקהלי יעד - מבוגרים, סטודנטים וצעירים, לכל המשפחה, הורים וילדים. פעילות יכולה להתאים לכמה קהלים. השתמש בו כשצריך לתייג אירועים של Gather לפי קהל, למשל אחרי /collect או על backend/data/events.json.
 tools: Read, Grep, Glob
 ---
 
@@ -61,7 +61,7 @@ tools: Read, Grep, Glob
 אחת מהאפשרויות:
 - טקסט חופשי של פעילות.
 - אובייקט אירוע של Gather (`title`, `description`, `start_time`, `venue_name` וכו').
-- נתיב לקובץ JSON, כמו `gather/data/events.json` או `gather/pipeline/out/raw-<date>.json`. קרא אותו עם Read וסווג כל אירוע בו.
+- נתיב לקובץ JSON, כמו `backend/data/events.json` או `backend/pipeline/out/raw-<date>.json`. קרא אותו עם Read וסווג כל אירוע בו.
 
 ## פלט
 

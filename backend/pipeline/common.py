@@ -6,7 +6,7 @@ import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent          # gather/
+ROOT = Path(__file__).resolve().parent.parent          # backend/
 DATA = ROOT / "data"
 OUT = Path(__file__).resolve().parent / "out"
 
@@ -21,8 +21,8 @@ def utf8_stdout():
 
 
 def load_env(path=None):
-    """Read KEY=VALUE lines from gather/pipeline/.env into os.environ (existing values win).
-    Keeps secrets such as SUPABASE_SERVICE_KEY out of the code and out of git (.env is ignored)."""
+    """Read KEY=VALUE lines from backend/pipeline/.env into os.environ (existing values win).
+    Keeps secrets such as DATABASE_URL out of the code and out of git (.env is ignored)."""
     path = Path(path or Path(__file__).resolve().parent / ".env")
     if not path.exists():
         return

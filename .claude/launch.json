@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-c", "import os,runpy; os.environ.setdefault('ALLOWED_ORIGINS','http://localhost:8765'); os.environ['PORT']='8000'; runpy.run_path('backend/server.py', run_name='__main__')"],
+      "port": 8000
+    },
+    {
+      "name": "frontend",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["frontend/server.py"],
+      "port": 8765
+    }
+  ]
+}

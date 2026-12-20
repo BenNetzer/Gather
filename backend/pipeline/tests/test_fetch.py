@@ -1,5 +1,5 @@
 """Tests for fetch.py, the page check in process.py, publish --only-clean and common.load_env.
-Run:  python -m unittest discover gather/pipeline/tests      (no network: requests are faked)"""
+Run:  python -m unittest discover backend/pipeline/tests      (no network: requests are faked)"""
 import io
 import json
 import os
