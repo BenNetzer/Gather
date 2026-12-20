@@ -1,13 +1,13 @@
 """Download the enabled sources in sources.json and save each one as a text snapshot.
 
-Usage (from the repo root or gather/):
-    python gather/pipeline/fetch.py
+Usage (from the repo root or backend/):
+    python backend/pipeline/fetch.py
 Options:
     --today YYYY-MM-DD   treat this as today (default: system date)
     --only ID[,ID...]    fetch only these source ids (enabled or not)
-    --sources PATH       source list (default: gather/pipeline/sources.json)
+    --sources PATH       source list (default: backend/pipeline/sources.json)
 
-Output, under gather/pipeline/out/pages/:
+Output, under backend/pipeline/out/pages/:
     <date>/<id>.txt        page text (links kept as "[link: URL]") + any schema.org Event JSON-LD
     <date>/manifest.json   per source: ok, changed, urls, error
     state.json             per source: last hash, when it last changed, days in a row with no events

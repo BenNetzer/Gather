@@ -1,13 +1,14 @@
--- Gather — Supabase schema
--- Run once in Supabase → SQL Editor → New query → Run.
--- Safe to re-run: drops and recreates the policies, grants and indexes (the table is kept).
+-- Gather — Neon schema
+-- Run after enabling the Data API (with Neon Auth, WITHOUT default grants): the roles
+-- "anonymous" and "authenticated" are created by that step.
+-- Safe to re-run: drops and recreates the policies, grants and indexes (the tables are kept).
 --
 -- Access model
---   anon (the public website, using the anon key):
+--   anonymous / authenticated (the site's visitors, through the backend):
 --     SELECT  only rows with status = 'active', and never the poster_contact column
 --     INSERT  only private submissions: origin = 'private' AND status = 'draft'
 --     no UPDATE, no DELETE
---   service_role (pipeline/publish.py) and the dashboard's Table Editor bypass RLS.
+--   database owner (pipeline/publish.py and the Neon Console) bypasses RLS.
 
 create extension if not exists pgcrypto;  -- gen_random_uuid() (built in on PG13+, harmless otherwise)
 
@@ -43,51 +44,52 @@ create index if not exists events_status_idx     on public.events (status);
 -- ---------------------------------------------------------------------------
 alter table public.events enable row level security;
 
-drop policy if exists "anon reads active events"     on public.events;
-drop policy if exists "anon submits private drafts"  on public.events;
+-- An earlier schema filled user_id from a signed-in user; the site has no accounts now.
+do $$ begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'events' and column_name = 'user_id') then
+    alter table public.events alter column user_id drop default;
+  end if;
+end $$;
 
-create policy "anon reads active events"
+drop policy if exists "public reads active events"    on public.events;
+drop policy if exists "public submits private drafts" on public.events;
+
+create policy "public reads active events"
   on public.events
   for select
-  to anon
+  to anonymous, authenticated
   using (status = 'active');
 
-create policy "anon submits private drafts"
+create policy "public submits private drafts"
   on public.events
   for insert
-  to anon
+  to anonymous, authenticated
   with check (origin = 'private' and status = 'draft');
 
--- No UPDATE / DELETE policies for anon → those are denied by RLS.
+-- No UPDATE / DELETE policies → those are denied by RLS.
 
--- ---------------------------------------------------------------------------
--- Column-level privileges
--- Supabase grants ALL on new public tables to anon/authenticated by default,
--- so revoke first, then grant back only what the site needs.
--- ---------------------------------------------------------------------------
-revoke all on public.events from anon, authenticated;
+revoke all on public.events from public, anonymous, authenticated;
 
--- Read: every column except poster_contact (matches PUBLIC_COLS in js/data.js).
+grant usage on schema public to anonymous, authenticated;
+
+-- Read: every column except poster_contact (matches PUBLIC_COLS in server.py).
 grant select (
   id, title, description, start_time, end_time, venue_name, address, lat, lng,
   source_url, source_name, origin, is_free, price_text, payment_link, status, dedup_key
-) on public.events to anon;
+) on public.events to anonymous, authenticated;
 
--- Write: exactly the fields submitPrivate() in js/data.js sends.
--- id, dedup_key, source_*, created_at are filled by defaults / the pipeline only.
+-- Write: exactly the fields clean_submission() in server.py sends.
 grant insert (
   title, description, start_time, end_time, venue_name, address, lat, lng,
   is_free, price_text, payment_link, poster_contact, origin, status
-) on public.events to anon;
-
--- The pipeline (pipeline/publish.py) uses the service_role key: full access, RLS bypassed.
-grant all on public.events to service_role;
+) on public.events to anonymous, authenticated;
 
 -- ===========================================================================
 -- Contact form ("צרו קשר") — messages to the app owners
---   anon: INSERT only (name, contact, topic, message). No SELECT / UPDATE / DELETE,
+--   visitors: INSERT only (name, contact, topic, message). No SELECT / UPDATE / DELETE,
 --   so nobody can read other people's messages from the public site.
---   Read them in Supabase → Table Editor → contact_messages.
+--   Read them in the Neon Console → Tables → contact_messages.
 -- ===========================================================================
 create table if not exists public.contact_messages (
   id          uuid        primary key default gen_random_uuid(),
@@ -104,17 +106,15 @@ create index if not exists contact_messages_created_idx on public.contact_messag
 
 alter table public.contact_messages enable row level security;
 
-drop policy if exists "anon sends contact messages" on public.contact_messages;
+drop policy if exists "public sends contact messages" on public.contact_messages;
 
-create policy "anon sends contact messages"
+create policy "public sends contact messages"
   on public.contact_messages
   for insert
-  to anon
+  to anonymous, authenticated
   with check (handled = false);
 
-revoke all on public.contact_messages from anon, authenticated;
+revoke all on public.contact_messages from public, anonymous, authenticated;
 
--- Write: exactly the fields submitContact() in js/data.js sends.
-grant insert (name, contact, topic, message) on public.contact_messages to anon;
-
-grant all on public.contact_messages to service_role;
+-- Write: exactly the fields clean_contact() in server.py sends.
+grant insert (name, contact, topic, message) on public.contact_messages to anonymous, authenticated;

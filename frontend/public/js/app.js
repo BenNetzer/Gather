@@ -562,7 +562,7 @@
     const btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     try {
-      await Data.submitPrivate({
+      const sent = await Data.submitPrivate({
         title: f("title"),
         description: f("description"),
         start_time: toIso(f("date"), f("start")),
@@ -581,7 +581,7 @@
       done.innerHTML = `<div class="done-icon">${icon("check")}</div>
         <h2 tabindex="-1">תודה! האירוע נשלח</h2>
         <p class="lead">הצוות יעבור עליו, והוא יפורסם לאחר אישור.</p>
-        ${Data.useSupabase ? "" : '<p class="muted">(מצב הדגמה: האירוע נשמר רק בדפדפן הזה.)</p>'}
+        ${sent.demo ? '<p class="muted">(מצב הדגמה: האירוע לא נשמר.)</p>' : ""}
         <a class="btn btn-primary" href="#/">חזרה לאירועים</a>`;
       done.hidden = false;
       done.querySelector("h2").focus();
@@ -647,7 +647,7 @@
     const btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
     try {
-      await Data.submitContact({
+      const sent = await Data.submitContact({
         name: f("name"), contact: c, topic: form.topic.value, message: f("message"),
       });
       form.hidden = true;
@@ -655,7 +655,7 @@
       done.innerHTML = `<div class="done-icon">${icon("check")}</div>
         <h2 tabindex="-1">תודה, ${esc(f("name"))}!</h2>
         <p class="lead">ההודעה התקבלה. נחזור אליכם בהקדם.</p>
-        ${Data.useSupabase ? "" : '<p class="muted">(מצב הדגמה: ההודעה נשמרה רק בדפדפן הזה.)</p>'}
+        ${sent.demo ? '<p class="muted">(מצב הדגמה: ההודעה לא נשמרה.)</p>' : ""}
         <a class="btn btn-primary" href="#/">חזרה לאירועים</a>`;
       done.hidden = false;
       done.querySelector("h2").focus();
@@ -725,9 +725,9 @@
   }
 
   // ---------- accessibility statement ----------
-  // Contact details come from config.js; without them the placeholder in index.html stays.
+  // Contact details come from contact-info.js; without them the placeholder in index.html stays.
   function renderA11yContact() {
-    const c = (window.GATHER_CONFIG || {}).A11Y_CONTACT || {};
+    const c = window.GATHER_A11Y_CONTACT || {};
     const rows = [["שם", c.name], ["טלפון", c.phone], ["אימייל", c.email]].filter((r) => r[1]);
     if (!rows.length) return;
     $("#a11y-contact").innerHTML =

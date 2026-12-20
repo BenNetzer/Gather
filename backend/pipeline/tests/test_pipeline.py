@@ -1,4 +1,4 @@
-"""Run:  python gather/pipeline/tests/test_pipeline.py      (or: python -m unittest discover gather/pipeline/tests)"""
+"""Run:  python backend/pipeline/tests/test_pipeline.py      (or: python -m unittest discover backend/pipeline/tests)"""
 import json
 import shutil
 import sys

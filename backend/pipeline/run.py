@@ -1,13 +1,13 @@
 """Daily collection run, in three steps:
 
-    python gather/pipeline/run.py fetch      download the enabled sources (fetch.py)
+    python backend/pipeline/run.py fetch      download the enabled sources (fetch.py)
     /collect                                 Claude extracts events from the changed snapshots
-    python gather/pipeline/run.py finish     validate (process.py), publish the clean events
+    python backend/pipeline/run.py finish     validate (process.py), publish the clean events
                                              (publish.py --only-clean) and write the report
 
 Options for both: --today YYYY-MM-DD. finish also takes --dry-run (publish nothing).
 
-Files, under gather/pipeline/out/:
+Files, under backend/pipeline/out/:
     pages/<date>/          snapshots + manifest.json (fetch)
     raw-<date>.json        extracted events (/collect)
     staging-<date>.json    validated events (finish)
@@ -39,9 +39,9 @@ def cmd_fetch(today):
     print()
     if changed:
         print(f"Next: /collect {today.isoformat()}   (extract {len(changed)} changed source(s)), "
-              f"then: python gather/pipeline/run.py finish")
+              f"then: python backend/pipeline/run.py finish")
     else:
-        print("Nothing changed. Next: python gather/pipeline/run.py finish   (marks past events)")
+        print("Nothing changed. Next: python backend/pipeline/run.py finish   (marks past events)")
 
 
 def update_streaks(state, manifest, raws):

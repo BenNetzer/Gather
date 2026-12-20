@@ -1,4 +1,4 @@
-﻿/*
+/*
 !/.gitignore
 !/CLAUDE.md
 !/README.md
@@ -6,9 +6,11 @@
 /.claude/*
 !/.claude/agents/
 !/.claude/commands/
+!/.claude/launch.json
 !/UX UI/
-!/gather/
-gather/pipeline/out/
+!/frontend/
+!/backend/
+backend/pipeline/out/
 __pycache__/
 *.pyc
 .env

@@ -1,12 +1,12 @@
 """Validate, venue-match and dedupe raw collected events → out/staging-<date>.json (status draft).
 
-Usage (from the repo root or gather/):
-    python gather/pipeline/process.py gather/pipeline/out/raw-2026-11-15.json [more raw files...]
+Usage (from the repo root or backend/):
+    python backend/pipeline/process.py backend/pipeline/out/raw-2026-11-15.json [more raw files...]
 Options:
     --today YYYY-MM-DD   treat this as today (default: system date)
-    --events PATH        existing published events (default: gather/data/events.json)
-    --venues PATH        known venues (default: gather/data/venues.json)
-    --out PATH           staging file (default: gather/pipeline/out/staging-<today>.json)
+    --events PATH        existing published events (default: backend/data/events.json)
+    --venues PATH        known venues (default: backend/data/venues.json)
+    --out PATH           staging file (default: backend/pipeline/out/staging-<today>.json)
     --pages DIR          page snapshots from fetch.py (out/pages/<date>): every source_text must
                          appear in one of them, or the event is rejected (source_text_not_in_page)
     --sources PATH       sources.json (default: next to this script), for each source's default_venue
