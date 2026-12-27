@@ -36,7 +36,7 @@ Tests: `python backend/tests/test_api.py` and `python -m unittest discover backe
 | `frontend/public/js/data.js` | `GatherData`: `loadEvents`, `loadVenues`, `submitPrivate`, `submitContact` (call the backend) |
 | `frontend/public/js/auth.js` | `GatherAuth`: sign-in through Neon Auth; only posting needs an account |
 | `frontend/public/js/dates.js`, `app.js`, `a11y.js` | Date helpers; UI, filters, map, forms, router; accessibility menu |
-| `frontend/public/js/contact-info.js` | Contact shown in the accessibility statement |
+| `frontend/public/js/contact-info.js` | Contact shown on the contact page and in the accessibility statement |
 | `backend/server.py` | `/health`, `GET /api/events`, `GET /api/venues`, `POST /api/events`, `POST /api/contact` |
 | `backend/data/` | `events.json` (demo mode), `venues.json` (`name`, `aliases`, `address`, `lat`, `lng`) |
 | `backend/neon/schema.sql` | `events` and `contact_messages` tables, RLS policies, column grants |

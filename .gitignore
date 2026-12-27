@@ -2,6 +2,7 @@
 !/.gitignore
 !/CLAUDE.md
 !/README.md
+!/.github/
 !/.claude/
 /.claude/*
 !/.claude/agents/

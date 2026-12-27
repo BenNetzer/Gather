@@ -200,6 +200,10 @@ main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; }
 .pills-sep { width: 1px; height: 24px; background: var(--line); flex: none; }
 .pill-toggle[aria-pressed="true"] { background: var(--olive-soft); border-color: var(--olive-bright); color: var(--olive); font-weight: 700; }
 
+.search { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.search select { flex: 1 1 160px; min-height: 48px; border-radius: var(--r-full); padding-inline: 18px; }
+.search input { flex: 3 1 220px; width: auto; min-height: 48px; border-radius: var(--r-full); padding-inline: 18px; }
+
 .notice {
   display: flex; gap: 10px; align-items: flex-start;
   background: var(--amber-soft); color: var(--text);
@@ -535,7 +539,7 @@ input, textarea, select { background: var(--surface); border-color: var(--line-s
   .page-title { font-size: 2.5rem; }
   .controls { flex-direction: row; align-items: center; }
   .segmented { flex: none; margin-inline-start: auto; }
-  .pills { margin: 0; padding: 2px 0; }
+  .pills { flex: 1; min-width: 0; flex-wrap: wrap; overflow-x: visible; margin: 0; padding: 2px 0; }
   .map-wrap { margin: 0; }
   .map { border: 1px solid var(--line); border-radius: var(--r-lg); }
   .map-card { inset-inline-start: 16px; inset-inline-end: auto; bottom: 16px; width: 400px; }
@@ -546,7 +550,10 @@ input, textarea, select { background: var(--surface); border-color: var(--line-s
 }
 
 /* ---------- audience filter and form field ---------- */
-.pills-audience { width: 100%; }
+@media (min-width: 640px) {
+  .controls { flex-wrap: wrap; }
+  .pills-audience { flex: 1 0 100%; order: 2; }
+}
 .checks { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .field .checks .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 400; }
 .check input { flex: none; width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; accent-color: var(--primary); }

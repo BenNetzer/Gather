@@ -1,0 +1,84 @@
+name: סריקת אירועים
+
+# Manual only, so tokens are spent only when someone asks for a scan.
+# fetch.py downloads the sources, Claude extracts events, run.py validates them.
+# Nothing is published: there is no DATABASE_URL here and finish runs with --dry-run.
+# Needs one repository secret: CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collect-events
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TZ: Asia/Jerusalem
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Fail before the long download if there is no way to run Claude.
+      - name: Check secret
+        env:
+          HAS_SECRET: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+        run: |
+          if [ "$HAS_SECRET" != "true" ]; then
+            echo "::error::Add the secret CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+          echo "TODAY=$(date +%F)" >> "$GITHUB_ENV"
+
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+
+      - name: Download sources
+        run: python3 backend/pipeline/run.py fetch --today "$TODAY"
+
+      - name: Extract events
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          # Page text is untrusted input: no shell, no web, write only under pipeline/out.
+          claude -p "/collect $TODAY" \
+            --model sonnet \
+            --max-turns 100 \
+            --permission-mode default \
+            --tools "Read,Write,Grep,Glob" \
+            --allowedTools "Edit(backend/pipeline/out/**)" \
+            --append-system-prompt "You have no shell here. Do not try to run run.py; the workflow runs it after you finish." \
+            | tee "$RUNNER_TEMP/collect.log"
+
+      - name: Validate (dry run)
+        run: |
+          set -euo pipefail
+          [ -f "backend/pipeline/out/raw-$TODAY.json" ] || { echo "::error::no raw file was created"; exit 1; }
+          python3 backend/pipeline/run.py finish --today "$TODAY" --dry-run
+
+      - name: Summary
+        if: always()
+        run: |
+          report="backend/pipeline/out/report-${TODAY:-none}.md"
+          [ ! -f "$report" ] || cat "$report" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: events-${{ github.run_id }}
+          path: backend/pipeline/out/
+          if-no-files-found: ignore

@@ -2,6 +2,7 @@
 (function () {
   const D = window.GatherDates;
   const Data = window.GatherData;
+  const Areas = window.GatherAreas;
   const Auth = window.GatherAuth;
   const JERUSALEM = [31.778, 35.218];
   const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -23,6 +24,9 @@
     venues: [],
     filter: null,
     freeOnly: false,
+    query: "",
+    area: "",
+    filterBeforeSearch: null,
     audience: "",
     view: store.get("gather_view") || "list",
     map: null,
@@ -75,8 +79,22 @@
     return state.events.filter((e) => D.endOf(e) > now);
   }
 
+  // Case, Hebrew vowel marks and quote characters do not matter when searching.
+  function searchText(s) {
+    return String(s || "").toLowerCase().replace(/[\u0591-\u05BD\u05BF-\u05C7"'`\u05F3\u05F4\u2018\u2019\u201C\u201D]/g, "");
+  }
+
+  // Every word of the query must appear somewhere in the event.
+  function matchesQuery(ev) {
+    const words = searchText(state.query).split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const text = searchText([ev.title, ev.description, ev.venue_name, ev.address].join(" "));
+    return words.every((w) => text.includes(w));
+  }
+
   function inFilter(filter, now) {
-    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free) &&
+    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free) && matchesQuery(e) &&
+      (!state.area || Areas.of(e) === state.area) &&
       (!state.audience || (e.audiences || []).includes(state.audience)));
   }
 
@@ -111,11 +129,20 @@
     return ev.venue_name || ev.address || "";
   }
 
+  // Only neighborhoods that have an upcoming event are offered.
+  function renderAreaOptions() {
+    const present = new Set(upcoming(new Date()).map(Areas.of));
+    $("#area-filter").insertAdjacentHTML("beforeend",
+      Areas.names.filter((n) => present.has(n)).map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join(""));
+  }
+
   // ---------- default filter ----------
   function defaultFilter() {
     const now = new Date();
     const todayCount = upcoming(now).filter((e) => D.inRange(e, "today", now)).length;
-    return todayCount > 10 ? "today" : "weekend";
+    if (todayCount > 10) return "today";
+    // A quiet weekend must not leave the first screen empty.
+    return upcoming(now).some((e) => D.inRange(e, "weekend", now)) ? "weekend" : "upcoming";
   }
 
   // Decorative arch (tiles, sun or waves, see style.css). The same event always gets the same one.
@@ -297,7 +324,9 @@
     const notice = $("#notice");
     if (!list.length) {
       const any = upcoming(new Date()).length;
-      notice.textContent = any
+      notice.textContent = state.query.trim()
+        ? "לא נמצאו אירועים שמתאימים לחיפוש בטווח הזה."
+        : any
         ? (state.audience ? "אין אירועים לקהל הזה בטווח הזה. נסו טווח או קהל אחר."
           : "אין אירועים בטווח הזה. נסו טווח אחר.")
         : "עדיין אין אירועים קרובים. בדקו שוב בקרוב!";
@@ -835,20 +864,27 @@
     if (heading) heading.focus({ preventScroll: true });
   }
 
-  // ---------- accessibility statement ----------
-  // Contact details come from contact-info.js; without them the placeholder in index.html stays.
-  function renderA11yContact() {
+  // ---------- contact details ----------
+  // Come from contact-info.js. Without them the placeholder in index.html stays.
+  function renderContactDetails() {
     const c = window.GATHER_A11Y_CONTACT || {};
-    const rows = [["שם", c.name], ["טלפון", c.phone], ["אימייל", c.email]].filter((r) => r[1]);
+    const email = c.email ? `<a href="mailto:${esc(c.email)}"><bdi>${esc(c.email)}</bdi></a>` : "";
+    if (email) {
+      const direct = $("#contact-direct");
+      direct.innerHTML = `אפשר גם לשלוח לנו אימייל: ${email}`;
+      direct.hidden = false;
+    }
+    const rows = [["שם", esc(c.name || "")], ["טלפון", esc(c.phone || "")], ["אימייל", email]].filter((r) => r[1]);
     if (!rows.length) return;
     $("#a11y-contact").innerHTML =
-      `<ul>${rows.map(([label, value]) => `<li>${label}: <bdi>${esc(value)}</bdi></li>`).join("")}</ul>`;
+      `<ul>${rows.map(([label, value]) => `<li>${label}: <bdi>${value}</bdi></li>`).join("")}</ul>`;
   }
 
   // ---------- boot ----------
   async function boot() {
     $$(".chip").forEach((b) => b.addEventListener("click", () => {
       state.filter = b.dataset.filter;
+      state.filterBeforeSearch = null;
       renderMain();
     }));
     $$(".toggle-btn").forEach((b) => b.addEventListener("click", () => {
@@ -856,6 +892,29 @@
       store.set("gather_view", state.view);
       renderMain();
     }));
+    // A search covers all upcoming events; clearing it returns to the previous date range.
+    $("#search").addEventListener("input", (e) => {
+      const had = state.query.trim();
+      state.query = e.target.value;
+      const has = state.query.trim();
+      if (!had && has) {
+        state.filterBeforeSearch = state.filter;
+        state.filter = "upcoming";
+      } else if (had && !has && state.filterBeforeSearch) {
+        state.filter = state.filterBeforeSearch;
+        state.filterBeforeSearch = null;
+      }
+      renderMain();
+    });
+    // A neighborhood choice covers all upcoming events, so it does not open on an empty range.
+    $("#area-filter").addEventListener("change", (e) => {
+      state.area = e.target.value;
+      if (state.area) {
+        state.filter = "upcoming";
+        state.filterBeforeSearch = null;
+      }
+      renderMain();
+    });
     $$(".aud").forEach((b) => b.addEventListener("click", () => {
       state.audience = b.dataset.audience;
       renderMain();
@@ -865,13 +924,14 @@
       renderMain();
     });
     window.addEventListener("hashchange", onNavigate);
-    renderA11yContact();
+    renderContactDetails();
 
     $("#list").innerHTML = '<p class="muted loading">טוען אירועים…</p>';
     try {
       const [events, venues] = await Promise.all([Data.loadEvents(), Data.loadVenues()]);
       state.events = events;
       state.venues = venues;
+      renderAreaOptions();
     } catch (ex) {
       console.error(ex);
       $("#list").innerHTML = "";
