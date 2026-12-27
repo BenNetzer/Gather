@@ -139,8 +139,14 @@ def publish_neon(rows, database_url):
     if payload:
         cols = ", ".join(COLUMNS)
         # A re-collected event without a classification keeps the one it already has.
-        updates = ", ".join(f"{c} = coalesce(excluded.{c}, events.{c})" if c == "audiences"
-                            else f"{c} = excluded.{c}" for c in COLUMNS if c != "dedup_key")
+        # An event the team hid (draft) or cancelled in the Console stays that way.
+        special = {
+            "audiences": "coalesce(excluded.audiences, events.audiences)",
+            "status": "case when events.status in ('draft', 'cancelled') "
+                      "then events.status else excluded.status end",
+        }
+        updates = ", ".join(f"{c} = {special.get(c, 'excluded.' + c)}"
+                            for c in COLUMNS if c != "dedup_key")
         _query(database_url,
                f"insert into public.events ({cols}) "
                f"select {cols} from jsonb_populate_recordset(null::public.events, $1::jsonb) "
