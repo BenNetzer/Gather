@@ -826,7 +826,8 @@
     $("#brand-section").textContent = SECTIONS[id] || "";
     $("#topbar-back").hidden = id !== "screen-event";
     $$(".nav-item").forEach((a) => {
-      const on = (a.dataset.nav === "post" ? "screen-post" : "screen-main") === id;
+      const own = { post: "screen-post", contact: "screen-contact" }[a.dataset.nav];
+      const on = own ? own === id : id !== "screen-post" && id !== "screen-contact";
       a.classList.toggle("active", on);
       if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
