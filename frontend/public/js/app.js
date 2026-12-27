@@ -567,6 +567,13 @@
     return `${dateStr}T${timeStr}:00${sign}${hh}:${mm}`;
   }
 
+  // An end time earlier than the start time is on the next day: a jam from 22:00 to 01:00.
+  function endIso(dateStr, startStr, endStr) {
+    const day = new Date(`${dateStr}T12:00:00Z`);
+    if (endStr < startStr) day.setUTCDate(day.getUTCDate() + 1);
+    return toIso(day.toISOString().slice(0, 10), endStr);
+  }
+
   async function onSubmit(e) {
     e.preventDefault();
     const form = e.target;
@@ -595,9 +602,13 @@
         msg = "מועד האירוע חייב להיות בעתיד.";
         invalid.push(form.date, form.start);
       }
-      if (!msg && f("end") && f("end") <= f("start")) {
-        msg = "שעת הסיום חייבת להיות אחרי שעת ההתחלה.";
-        invalid.push(form.end);
+      if (!msg && f("end")) {
+        // Past midnight is allowed, but not a range so long that it is probably a typo.
+        const hours = (new Date(endIso(f("date"), f("start"), f("end"))) - start) / 3600000;
+        if (hours === 0 || (f("end") < f("start") && hours > 12)) {
+          msg = "בדקו את שעת הסיום. אירוע שנמשך אל אחרי חצות יכול להימשך עד 12 שעות.";
+          invalid.push(form.end);
+        }
       }
     }
     const paid = form.price.value === "paid";
@@ -625,7 +636,7 @@
         title: f("title"),
         description: f("description"),
         start_time: toIso(f("date"), f("start")),
-        end_time: f("end") ? toIso(f("date"), f("end")) : null,
+        end_time: f("end") ? endIso(f("date"), f("start"), f("end")) : null,
         venue_name: null,
         address: f("address"),
         lat: state.picked.lat,
