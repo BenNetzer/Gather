@@ -200,8 +200,9 @@ main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; }
 .pills-sep { width: 1px; height: 24px; background: var(--line); flex: none; }
 .pill-toggle[aria-pressed="true"] { background: var(--olive-soft); border-color: var(--olive-bright); color: var(--olive); font-weight: 700; }
 
-.search { margin-bottom: 12px; }
-.search input { width: 100%; min-height: 48px; border-radius: var(--r-full); padding-inline: 18px; }
+.search { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.search select { flex: 1 1 160px; min-height: 48px; border-radius: var(--r-full); padding-inline: 18px; }
+.search input { flex: 3 1 220px; width: auto; min-height: 48px; border-radius: var(--r-full); padding-inline: 18px; }
 
 .notice {
   display: flex; gap: 10px; align-items: flex-start;

@@ -2,6 +2,7 @@
 (function () {
   const D = window.GatherDates;
   const Data = window.GatherData;
+  const Areas = window.GatherAreas;
   const Auth = window.GatherAuth;
   const JERUSALEM = [31.778, 35.218];
   const TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -24,6 +25,7 @@
     filter: null,
     freeOnly: false,
     query: "",
+    area: "",
     filterBeforeSearch: null,
     view: store.get("gather_view") || "list",
     map: null,
@@ -90,7 +92,7 @@
   }
 
   function inFilter(filter, now) {
-    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free) && matchesQuery(e));
+    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free) && matchesQuery(e) && (!state.area || Areas.of(e) === state.area));
   }
 
   function visible() {
@@ -122,6 +124,13 @@
 
   function placeText(ev) {
     return ev.venue_name || ev.address || "";
+  }
+
+  // Only neighborhoods that have an upcoming event are offered.
+  function renderAreaOptions() {
+    const present = new Set(upcoming(new Date()).map(Areas.of));
+    $("#area-filter").insertAdjacentHTML("beforeend",
+      Areas.names.filter((n) => present.has(n)).map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join(""));
   }
 
   // ---------- default filter ----------
@@ -887,6 +896,15 @@
       }
       renderMain();
     });
+    // A neighborhood choice covers all upcoming events, so it does not open on an empty range.
+    $("#area-filter").addEventListener("change", (e) => {
+      state.area = e.target.value;
+      if (state.area) {
+        state.filter = "upcoming";
+        state.filterBeforeSearch = null;
+      }
+      renderMain();
+    });
     $("#free-only").addEventListener("click", () => {
       state.freeOnly = !state.freeOnly;
       renderMain();
@@ -899,6 +917,7 @@
       const [events, venues] = await Promise.all([Data.loadEvents(), Data.loadVenues()]);
       state.events = events;
       state.venues = venues;
+      renderAreaOptions();
     } catch (ex) {
       console.error(ex);
       $("#list").innerHTML = "";
