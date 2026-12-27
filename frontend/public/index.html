@@ -45,6 +45,10 @@
       <div class="search" role="search">
         <label class="sr-only" for="search">חיפוש אירועים</label>
         <input id="search" type="search" placeholder="חיפוש: הופעה, פילאטיס, שם מקום…" autocomplete="off" enterkeyhint="search">
+        <label class="sr-only" for="area-filter">סינון לפי שכונה</label>
+        <select id="area-filter">
+          <option value="">כל השכונות</option>
+        </select>
         <label class="sr-only" for="venue-filter">סינון לפי מקום</label>
         <select id="venue-filter">
           <option value="">כל המקומות</option>
@@ -351,6 +355,7 @@
   <script src="js/dates.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/data.js"></script>
+  <script src="js/areas.js"></script>
   <script src="js/app.js"></script>
 
   <!-- Analytics (free): create a site at goatcounter.com and replace YOURCODE, then uncomment.
