@@ -2,8 +2,9 @@ name: סריקת אירועים
 
 # Manual only, so tokens are spent only when someone asks for a scan.
 # fetch.py downloads the sources, Claude extracts events, run.py validates them.
-# Nothing is published: there is no DATABASE_URL here and finish runs with --dry-run.
-# Needs one repository secret: CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY.
+# Events that pass the checks are published to Neon; flagged ones are only uploaded for review.
+# Needs two repository secrets: DATABASE_URL (the branch the live site reads), and
+# CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY.
 
 on:
   workflow_dispatch:
@@ -29,13 +30,19 @@ jobs:
         with:
           node-version: 22
 
-      # Fail before the long download if there is no way to run Claude.
-      - name: Check secret
+      # Fail before the long download if a secret is missing. Without DATABASE_URL,
+      # publish.py would fall back to demo mode and the run would look successful.
+      - name: Check secrets
         env:
           HAS_SECRET: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          HAS_DATABASE: ${{ secrets.DATABASE_URL != '' }}
         run: |
           if [ "$HAS_SECRET" != "true" ]; then
             echo "::error::Add the secret CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+          if [ "$HAS_DATABASE" != "true" ]; then
+            echo "::error::Add the secret DATABASE_URL (Settings → Secrets and variables → Actions)"
             exit 1
           fi
           echo "TODAY=$(date +%F)" >> "$GITHUB_ENV"
@@ -64,11 +71,14 @@ jobs:
             --append-system-prompt "You have no shell here. Do not try to run run.py; the workflow runs it after you finish." \
             | tee "$RUNNER_TEMP/collect.log"
 
-      - name: Validate (dry run)
+      # The only step that gets DATABASE_URL: the step that reads page text never sees it.
+      - name: Validate and publish
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           set -euo pipefail
           [ -f "backend/pipeline/out/raw-$TODAY.json" ] || { echo "::error::no raw file was created"; exit 1; }
-          python3 backend/pipeline/run.py finish --today "$TODAY" --dry-run
+          python3 backend/pipeline/run.py finish --today "$TODAY"
 
       - name: Summary
         if: always()

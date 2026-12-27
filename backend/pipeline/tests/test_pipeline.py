@@ -4,6 +4,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -79,6 +80,12 @@ class PipelineTest(unittest.TestCase):
         st, rep = process.process(self.raws, self.venues, [{"id": "old-1", "dedup_key": key}], TODAY)
         self.assertEqual(rep["matched_existing"], 1)
         self.assertEqual([e["id"] for e in st if e["_existing"]], ["old-1"])
+
+    def test_publish_neon_keeps_team_moderation(self):
+        queries = []
+        with mock.patch.object(publish, "_query", lambda url, q, params=(): queries.append(q) or 0):
+            publish.publish_neon([{"dedup_key": "k"}], "postgresql://u:p@host/db")
+        self.assertIn("status = case when events.status in ('draft', 'cancelled')", queries[0])
 
     def test_publish_demo(self):
         tmp = Path(tempfile.mkdtemp())
