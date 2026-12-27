@@ -1,8 +1,6 @@
 name: סריקת אירועים
 
-# Runs every day, and by hand from the Actions tab. A scheduled run extracts only the sources
-# whose page changed, to save tokens; Sundays and manual runs extract all of them, so events
-# that entered the 60-day window on an unchanged page are picked up too.
+# Runs once a week, on Sunday at 08:00 Israel time, and by hand from the Actions tab.
 # fetch.py downloads the sources, Claude extracts events, run.py validates them.
 # Events that pass the checks are published to Neon; flagged ones are only uploaded for review.
 # Needs two repository secrets: DATABASE_URL (the branch the live site reads), and
@@ -10,7 +8,8 @@ name: סריקת אירועים
 
 on:
   schedule:
-    - cron: "17 3 * * *"   # UTC: 05:17 in Israel in winter, 06:17 in summer
+    - cron: "0 8 * * 0"
+      timezone: "Asia/Jerusalem"
   workflow_dispatch:
 
 permissions:
@@ -54,33 +53,10 @@ jobs:
       - name: Install Claude Code
         run: npm install -g @anthropic-ai/claude-code
 
-      # Page hashes from the last successful run; without them every source counts as changed.
-      - name: Restore scan state
-        uses: actions/cache/restore@v4
-        with:
-          path: backend/pipeline/out/pages/state.json
-          key: collect-state-${{ github.run_id }}
-          restore-keys: collect-state-
-
-      - name: Choose full or incremental scan
-        run: |
-          if [ "$GITHUB_EVENT_NAME" != "schedule" ] || [ "$(date +%u)" = "7" ]; then
-            # Forget the hashes only; keep the per-source failure counters.
-            state=backend/pipeline/out/pages/state.json
-            if [ -f "$state" ]; then jq 'map_values(del(.hash))' "$state" > "$state.tmp" && mv "$state.tmp" "$state"; fi
-          fi
-
       - name: Download sources
-        run: |
-          set -euo pipefail
-          python3 backend/pipeline/run.py fetch --today "$TODAY"
-          manifest="backend/pipeline/out/pages/$TODAY/manifest.json"
-          # No source at all downloaded: fail, so the run does not look successful.
-          jq -e 'any(.sources[]; .ok)' "$manifest" > /dev/null || { echo "::error::every source failed to download"; exit 1; }
-          echo "CHANGED=$(jq '[.sources[] | select(.changed)] | length' "$manifest")" >> "$GITHUB_ENV"
+        run: python3 backend/pipeline/run.py fetch --today "$TODAY"
 
       - name: Extract events
-        if: env.CHANGED != '0'
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -104,17 +80,8 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           set -euo pipefail
-          if [ "$CHANGED" != "0" ] && [ ! -f "backend/pipeline/out/raw-$TODAY.json" ]; then
-            echo "::error::no raw file was created"; exit 1
-          fi
+          [ -f "backend/pipeline/out/raw-$TODAY.json" ] || { echo "::error::no raw file was created"; exit 1; }
           python3 backend/pipeline/run.py finish --today "$TODAY"
-
-      # Only after a successful publish, so a failed run is extracted again next time.
-      - name: Save scan state
-        uses: actions/cache/save@v4
-        with:
-          path: backend/pipeline/out/pages/state.json
-          key: collect-state-${{ github.run_id }}
 
       - name: Summary
         if: always()
