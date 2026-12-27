@@ -843,14 +843,20 @@
     if (heading) heading.focus({ preventScroll: true });
   }
 
-  // ---------- accessibility statement ----------
-  // Contact details come from contact-info.js; without them the placeholder in index.html stays.
-  function renderA11yContact() {
+  // ---------- contact details ----------
+  // Come from contact-info.js. Without them the placeholder in index.html stays.
+  function renderContactDetails() {
     const c = window.GATHER_A11Y_CONTACT || {};
-    const rows = [["שם", c.name], ["טלפון", c.phone], ["אימייל", c.email]].filter((r) => r[1]);
+    const email = c.email ? `<a href="mailto:${esc(c.email)}"><bdi>${esc(c.email)}</bdi></a>` : "";
+    if (email) {
+      const direct = $("#contact-direct");
+      direct.innerHTML = `אפשר גם לשלוח לנו אימייל: ${email}`;
+      direct.hidden = false;
+    }
+    const rows = [["שם", esc(c.name || "")], ["טלפון", esc(c.phone || "")], ["אימייל", email]].filter((r) => r[1]);
     if (!rows.length) return;
     $("#a11y-contact").innerHTML =
-      `<ul>${rows.map(([label, value]) => `<li>${label}: <bdi>${esc(value)}</bdi></li>`).join("")}</ul>`;
+      `<ul>${rows.map(([label, value]) => `<li>${label}: <bdi>${value}</bdi></li>`).join("")}</ul>`;
   }
 
   // ---------- boot ----------
@@ -884,7 +890,7 @@
       renderMain();
     });
     window.addEventListener("hashchange", onNavigate);
-    renderA11yContact();
+    renderContactDetails();
 
     $("#list").innerHTML = '<p class="muted loading">טוען אירועים…</p>';
     try {
