@@ -23,6 +23,8 @@
     venues: [],
     filter: null,
     freeOnly: false,
+    query: "",
+    filterBeforeSearch: null,
     view: store.get("gather_view") || "list",
     map: null,
     markers: null,
@@ -74,8 +76,21 @@
     return state.events.filter((e) => D.endOf(e) > now);
   }
 
+  // Case, Hebrew vowel marks and quote characters do not matter when searching.
+  function searchText(s) {
+    return String(s || "").toLowerCase().replace(/[\u0591-\u05BD\u05BF-\u05C7"'`\u05F3\u05F4\u2018\u2019\u201C\u201D]/g, "");
+  }
+
+  // Every word of the query must appear somewhere in the event.
+  function matchesQuery(ev) {
+    const words = searchText(state.query).split(/\s+/).filter(Boolean);
+    if (!words.length) return true;
+    const text = searchText([ev.title, ev.description, ev.venue_name, ev.address].join(" "));
+    return words.every((w) => text.includes(w));
+  }
+
   function inFilter(filter, now) {
-    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free));
+    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free) && matchesQuery(e));
   }
 
   function visible() {
@@ -290,7 +305,9 @@
     const notice = $("#notice");
     if (!list.length) {
       const any = upcoming(new Date()).length;
-      notice.textContent = any
+      notice.textContent = state.query.trim()
+        ? "לא נמצאו אירועים שמתאימים לחיפוש בטווח הזה."
+        : any
         ? "אין אירועים בטווח הזה. נסו טווח אחר."
         : "עדיין אין אירועים קרובים. בדקו שוב בקרוב!";
       notice.hidden = false;
@@ -840,6 +857,7 @@
   async function boot() {
     $$(".chip").forEach((b) => b.addEventListener("click", () => {
       state.filter = b.dataset.filter;
+      state.filterBeforeSearch = null;
       renderMain();
     }));
     $$(".toggle-btn").forEach((b) => b.addEventListener("click", () => {
@@ -847,6 +865,20 @@
       store.set("gather_view", state.view);
       renderMain();
     }));
+    // A search covers all upcoming events; clearing it returns to the previous date range.
+    $("#search").addEventListener("input", (e) => {
+      const had = state.query.trim();
+      state.query = e.target.value;
+      const has = state.query.trim();
+      if (!had && has) {
+        state.filterBeforeSearch = state.filter;
+        state.filter = "upcoming";
+      } else if (had && !has && state.filterBeforeSearch) {
+        state.filter = state.filterBeforeSearch;
+        state.filterBeforeSearch = null;
+      }
+      renderMain();
+    });
     $("#free-only").addEventListener("click", () => {
       state.freeOnly = !state.freeOnly;
       renderMain();
