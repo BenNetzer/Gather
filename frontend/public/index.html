@@ -71,6 +71,13 @@
           <span class="pills-sep" aria-hidden="true"></span>
           <button class="pill pill-toggle" id="free-only" aria-pressed="false">חינם בלבד</button>
         </div>
+        <div class="pills pills-audience" role="group" aria-label="קהל יעד">
+          <button class="pill aud" data-audience="">כל הקהלים</button>
+          <button class="pill aud" data-audience="adults">מבוגרים</button>
+          <button class="pill aud" data-audience="students">סטודנטים וצעירים</button>
+          <button class="pill aud" data-audience="family">לכל המשפחה</button>
+          <button class="pill aud" data-audience="parents_kids">הורים וילדים</button>
+        </div>
       </div>
 
       <p id="notice" class="notice" hidden></p>
@@ -173,6 +180,16 @@
           <div class="field-head"><label for="f-desc">תיאור קצר <b>*</b></label><span class="counter" data-for="f-desc"></span></div>
           <textarea id="f-desc" name="description" required maxlength="600" rows="4" placeholder="מה כדאי להביא? (למשל: כרית, כלי נגינה, משהו לשתות)"></textarea>
         </div>
+
+        <fieldset class="field">
+          <legend class="label">קהל יעד</legend>
+          <div class="checks">
+            <label class="check"><input type="checkbox" name="audiences" value="adults"> מבוגרים</label>
+            <label class="check"><input type="checkbox" name="audiences" value="students"> סטודנטים וצעירים</label>
+            <label class="check"><input type="checkbox" name="audiences" value="family"> לכל המשפחה</label>
+            <label class="check"><input type="checkbox" name="audiences" value="parents_kids"> הורים וילדים</label>
+          </div>
+        </fieldset>
 
         <fieldset class="field">
           <legend class="label">כניסה</legend>

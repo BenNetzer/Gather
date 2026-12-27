@@ -84,6 +84,9 @@ def validate(raw, today, pages=None, own_venues=None):
     return None, d
 
 
+AUDIENCES = ("adults", "students", "family", "parents_kids")
+
+
 def build_event(raw, d, venues):
     venue_text = (raw.get("venue_text") or raw.get("venue") or "").strip()
     v, how = venues.match(venue_text)
@@ -110,6 +113,7 @@ def build_event(raw, d, venues):
         is_free=is_free if isinstance(is_free, bool) else None,
         price_text=(raw.get("price_text") or "").strip(),
         payment_link=None,
+        audiences=[a for a in AUDIENCES if a in (raw.get("audiences") or [])] or None,
         status="draft",
         dedup_key=dedup_key(raw["title"], d, v["name"] if v else venue_text),
         _venue_text=venue_text,
@@ -133,6 +137,8 @@ def merge_into(base, other):
             base[k] = other[k]
     if base.get("is_free") is None and other.get("is_free") is not None:
         base["is_free"] = other["is_free"]
+    if not base.get("audiences") and other.get("audiences"):
+        base["audiences"] = other["audiences"]
     for s in other["_sources"]:
         if s not in base["_sources"]:
             base["_sources"].append(s)
@@ -167,7 +173,7 @@ def process(raws, venues, existing, today, pages=None, own_venues=None):
             matched_existing += 1
             ev["id"] = old.get("id")
             ev["_existing"] = True
-            for k in ("description", "end_time", "price_text", "payment_link"):
+            for k in ("description", "end_time", "price_text", "payment_link", "audiences"):
                 if not ev.get(k) and old.get(k):
                     ev[k] = old[k]
             if ev.get("is_free") is None and old.get("is_free") is not None:

@@ -36,7 +36,7 @@ from common import DATA, load_env, now_utc, parse_iso_dt, read_json, utf8_stdout
 # Columns of public.events that the pipeline writes (see backend/neon/schema.sql).
 COLUMNS = ["title", "description", "start_time", "end_time", "venue_name", "address", "lat", "lng",
            "source_url", "source_name", "origin", "is_free", "price_text", "payment_link",
-           "status", "dedup_key"]
+           "status", "dedup_key", "audiences"]
 SKIP_STATUSES = {"rejected", "skip"}
 PAST_GRACE = timedelta(hours=6)  # no end_time → treat as over 6h after start
 # Flags that do not need a person to look (both sources agreed on the same event).
@@ -138,7 +138,9 @@ def publish_neon(rows, database_url):
     payload = [{k: r.get(k) for k in COLUMNS} for r in rows]
     if payload:
         cols = ", ".join(COLUMNS)
-        updates = ", ".join(f"{c} = excluded.{c}" for c in COLUMNS if c != "dedup_key")
+        # A re-collected event without a classification keeps the one it already has.
+        updates = ", ".join(f"{c} = coalesce(excluded.{c}, events.{c})" if c == "audiences"
+                            else f"{c} = excluded.{c}" for c in COLUMNS if c != "dedup_key")
         _query(database_url,
                f"insert into public.events ({cols}) "
                f"select {cols} from jsonb_populate_recordset(null::public.events, $1::jsonb) "

@@ -39,6 +39,7 @@ per event occurrence (a show on three dates = three objects):
   "venue_text": "תיאטרון החאן",
   "is_free": null,
   "price_text": "",
+  "audiences": ["adults"],
   "source_text": "מקבת … 30.12 | | | יום רביעי | שעה: | 20:00 | תיאטרון החאן"
 }
 ```
@@ -56,6 +57,8 @@ per event occurrence (a show on three dates = three objects):
   Jerusalem, or the event is online only (Zoom), skip it.
 - `is_free`: `true` only if the text says free ("כניסה חופשית", "ללא תשלום", "חינם"); `false` if it shows a
   price; else `null`. `price_text`: the price as written ("60 ₪"), else `""`.
+- `audiences`: any of `adults`, `students`, `family`, `parents_kids`, decided by the rules in
+  `.claude/agents/activity-audience-classifier.md` (read it once); `[]` when nothing supports one.
 - `source_text`: **copied verbatim** from the snapshot, never paraphrased or retyped. It must contain
   the title, the date and the time (and the venue, unless it is the default venue). If they are not
   next to each other, join two or three exact quotes from the same page with ` … ` (space, ellipsis,
