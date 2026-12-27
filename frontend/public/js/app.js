@@ -111,6 +111,15 @@
     return todayCount > 10 ? "today" : "weekend";
   }
 
+  // Decorative arch (tiles, sun or waves, see style.css). The same event always gets the same one.
+  const ARCHES = ["tile", "sun", "waves", "pom"];
+  function arch(ev, extra) {
+    const key = String(ev.id) + ev.title;
+    let n = 0;
+    for (let i = 0; i < key.length; i++) n = Math.imul(n ^ key.charCodeAt(i), 16777619) >>> 0;
+    return `<span class="arch arch-${ARCHES[(n >>> 16) % ARCHES.length]}${extra ? " " + extra : ""}" aria-hidden="true"></span>`;
+  }
+
   // ---------- main screen ----------
   function renderChips() {
     const now = new Date();
@@ -131,29 +140,33 @@
     $("#free-only").setAttribute("aria-pressed", state.freeOnly);
   }
 
-  function cardHtml(ev) {
+  // The nearest event is featured: a large arch, with its day next to the time.
+  function cardHtml(ev, featured) {
     return `
-      <a class="card" href="#/event/${encodeURIComponent(ev.id)}">
-        <div class="card-time">${icon("clock", "icon-sm")}<span>${esc(timeText(ev))}</span></div>
-        <h3 class="card-title">${esc(ev.title)}</h3>
-        ${placeText(ev) ? `<div class="card-place">${icon("pin", "icon-sm")}<span>${esc(placeText(ev))}</span></div>` : ""}
-        <div class="card-tags">${tagBadges(ev)}</div>
-        <span class="card-go">${icon("chevron")}</span>
+      <a class="card${featured ? " card-featured" : ""}" href="#/event/${encodeURIComponent(ev.id)}">
+        ${arch(ev)}
+        <div class="card-body">
+          <div class="card-time">${icon("clock", "icon-sm")}<span>${featured ? esc(D.dayLabel(ev.start_time)) + "<br>" : ""}${esc(timeText(ev))}</span></div>
+          <h3 class="card-title">${esc(ev.title)}</h3>
+          ${placeText(ev) ? `<div class="card-place">${icon("pin", "icon-sm")}<span>${esc(placeText(ev))}</span></div>` : ""}
+          <div class="card-tags">${tagBadges(ev)}</div>
+        </div>
       </a>`;
   }
 
   function renderList(list) {
     const el = $("#list");
     if (!list.length) { el.innerHTML = ""; return; }
-    let html = "";
+    // The featured card sits above the day groups; its heading is for screen readers only.
+    let html = `<h2 class="sr-only">האירוע הקרוב</h2>${cardHtml(list[0], true)}`;
     let lastDay = null;
-    for (const ev of list) {
+    for (const ev of list.slice(1)) {
       const day = D.dayKey(ev.start_time);
       if (day !== lastDay) {
         html += `<h2 class="day">${esc(D.dayLabel(ev.start_time))}</h2>`;
         lastDay = day;
       }
-      html += cardHtml(ev);
+      html += cardHtml(ev, false);
     }
     el.innerHTML = html;
   }
@@ -312,6 +325,7 @@
 
     el.innerHTML = `
       <a href="#/" class="back">${icon("back", "icon-sm")} חזרה לאירועים</a>
+      ${arch(ev, "arch-hero")}
       <div class="event-tags">
         ${tagBadges(ev)}
         ${past ? '<span class="badge badge-past">האירוע הסתיים</span>' : ""}
