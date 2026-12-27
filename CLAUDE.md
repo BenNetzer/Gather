@@ -66,8 +66,9 @@ poster_contact, created_at, audiences`.
 - Inserts use `Prefer: return=minimal` (visitors cannot read back drafts).
 - No visitor UPDATE/DELETE. Drafts are approved by a team member in the Neon Console Tables page
   (`status` → `active`).
-- `DATABASE_URL` is used only by `pipeline/publish.py` from the local environment
-  (env var or `backend/pipeline/.env`, which git ignores). Never put it in the frontend, the
+- `DATABASE_URL` is used only by `pipeline/publish.py`, from the local environment (env var or
+  `backend/pipeline/.env`, which git ignores) or from the repository secret in
+  `.github/workflows/collect.yml` (finish step only, never the Claude step). Never put it in the frontend, the
   backend service's variables, or anything committed.
 - `contact_messages`: visitors may INSERT only `name, contact, topic, message`; no visitor
   SELECT/UPDATE/DELETE. The team reads it in the Neon Console and sets `handled`.
@@ -76,7 +77,8 @@ poster_contact, created_at, audiences`.
 ## Pipeline
 
 Run by hand by the team member who collects (no scheduled task; only step 2 uses Claude usage;
-see `README.md`):
+see `README.md`). The same three steps can be started by hand from GitHub Actions (`collect.yml`),
+which publishes the clean events to Neon:
 
 1. `python backend/pipeline/run.py fetch` → `fetch.py` downloads every `enabled` source in
    `sources.json` into `pipeline/out/pages/<date>/<id>.txt` (links kept as `[link: URL]`, JSON-LD
