@@ -538,7 +538,7 @@ input, textarea, select { background: var(--surface); border-color: var(--line-s
   .page-title { font-size: 2.5rem; }
   .controls { flex-direction: row; align-items: center; }
   .segmented { flex: none; margin-inline-start: auto; }
-  .pills { margin: 0; padding: 2px 0; }
+  .pills { flex: 1; min-width: 0; flex-wrap: wrap; overflow-x: visible; margin: 0; padding: 2px 0; }
   .map-wrap { margin: 0; }
   .map { border: 1px solid var(--line); border-radius: var(--r-lg); }
   .map-card { inset-inline-start: 16px; inset-inline-end: auto; bottom: 16px; width: 400px; }
