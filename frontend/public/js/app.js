@@ -23,6 +23,7 @@
     venues: [],
     filter: null,
     freeOnly: false,
+    audience: "",
     view: store.get("gather_view") || "list",
     map: null,
     markers: null,
@@ -75,7 +76,8 @@
   }
 
   function inFilter(filter, now) {
-    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free));
+    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free) &&
+      (!state.audience || (e.audiences || []).includes(state.audience)));
   }
 
   function visible() {
@@ -143,6 +145,11 @@
       b.setAttribute("aria-pressed", on);
     });
     $("#free-only").setAttribute("aria-pressed", state.freeOnly);
+    $$(".aud").forEach((b) => {
+      const on = b.dataset.audience === state.audience;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", on);
+    });
   }
 
   // The nearest event is featured: a large arch, with its day next to the time.
@@ -291,7 +298,8 @@
     if (!list.length) {
       const any = upcoming(new Date()).length;
       notice.textContent = any
-        ? "אין אירועים בטווח הזה. נסו טווח אחר."
+        ? (state.audience ? "אין אירועים לקהל הזה בטווח הזה. נסו טווח או קהל אחר."
+          : "אין אירועים בטווח הזה. נסו טווח אחר.")
         : "עדיין אין אירועים קרובים. בדקו שוב בקרוב!";
       notice.hidden = false;
     } else {
@@ -595,6 +603,7 @@
         price_text: paid ? f("price_text") || null : null,
         payment_link: paid && f("payment_link") ? safeUrl(f("payment_link")) : null,
         poster_contact: f("contact"),
+        audiences: Array.from(form.querySelectorAll('input[name="audiences"]:checked'), (c) => c.value),
       });
       form.hidden = true;
       const done = $("#post-done");
@@ -845,6 +854,10 @@
     $$(".toggle-btn").forEach((b) => b.addEventListener("click", () => {
       state.view = b.dataset.view;
       store.set("gather_view", state.view);
+      renderMain();
+    }));
+    $$(".aud").forEach((b) => b.addEventListener("click", () => {
+      state.audience = b.dataset.audience;
       renderMain();
     }));
     $("#free-only").addEventListener("click", () => {

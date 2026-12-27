@@ -544,3 +544,9 @@ input, textarea, select { background: var(--surface); border-color: var(--line-s
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ---------- audience filter and form field ---------- */
+.pills-audience { width: 100%; }
+.checks { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.field .checks .check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 400; }
+.check input { flex: none; width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; accent-color: var(--primary); }

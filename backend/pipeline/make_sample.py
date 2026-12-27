@@ -14,6 +14,26 @@ EVENTS = ROOT / "data" / "events.json"
 VENUES = ROOT / "data" / "venues.json"
 
 # (days from today, HH:MM, title, venue name, free?, price)
+# title -> target audiences (rules: .claude/agents/activity-audience-classifier.md)
+AUDIENCES = {
+    "ערב ג'אם פתוח": ['students', 'adults'],
+    'הקרנת סרט קלאסי': ['students', 'adults'],
+    'הרצאה: היסטוריה של השכונות': ['adults'],
+    'סדנת צילום רחוב': ['family', 'students'],
+    'תערוכה: פתיחה חגיגית': [],
+    'מסיבת סטודנטים': ['students'],
+    'מופע סטנדאפ': ['adults'],
+    'שוק יד שנייה': ['family', 'students', 'adults'],
+    'פיקניק מוזיקלי': ['family'],
+    'הופעה חיה: אינדי מקומי': ['students', 'adults'],
+    'סיור אמנות רחוב': ['family', 'students', 'adults'],
+    'ערב שירה פתוח': ['students', 'adults'],
+    'ערב משחקי קופסה': ['students', 'adults'],
+    "קונצרט ג'אז": ['adults'],
+    'מסיבת גג': ['students', 'adults'],
+    'שוק אוכל וקראפט': ['family', 'students', 'adults'],
+}
+
 TEMPLATES = [
     (0, "20:30", "ערב ג'אם פתוח", "הצוללת הצהובה", False, "30 ₪"),
     (0, "21:00", "הקרנת סרט קלאסי", "סינמטק ירושלים", False, "42 ₪"),
@@ -51,6 +71,7 @@ def main():
         samples.append({
             "id": f"sample-{i}",
             "title": title,
+            "audiences": AUDIENCES.get(title) or None,
             "description": "",
             "start_time": f"{d.isoformat()}T{hhmm}:00+02:00",
             "end_time": None,
