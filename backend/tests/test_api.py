@@ -9,6 +9,7 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import server  # noqa: E402
@@ -46,6 +47,23 @@ class CleanTest(unittest.TestCase):
                     {"lat": "31"}, {"lng": 500}, {"poster_contact": None}):
             with self.assertRaises(ValueError, msg=bad):
                 server.clean_submission(submission(**bad))
+
+
+class EmailTest(unittest.TestCase):
+    ROW = {"name": "דנה", "contact": "dana@example.com", "topic": "bug", "message": "שלום"}
+
+    def test_off_without_settings(self):
+        with mock.patch.dict(os.environ, {"CONTACT_WEBHOOK_URL": "https://x.test", "CONTACT_WEBHOOK_SECRET": ""}), \
+                mock.patch("urllib.request.urlopen") as urlopen:
+            server.email_contact(self.ROW)
+        urlopen.assert_not_called()
+
+    def test_sends_row_and_secret_and_swallows_errors(self):
+        env = {"CONTACT_WEBHOOK_URL": "https://x.test/exec", "CONTACT_WEBHOOK_SECRET": "s"}
+        with mock.patch.dict(os.environ, env), \
+                mock.patch("urllib.request.urlopen", side_effect=OSError) as urlopen:
+            server.email_contact(self.ROW)
+        self.assertEqual(json.loads(urlopen.call_args[0][0].data), dict(self.ROW, secret="s"))
 
 
 class HttpTest(unittest.TestCase):
@@ -95,6 +113,16 @@ class HttpTest(unittest.TestCase):
             self.assertEqual(self.call("/api/events", submission())[0], 401)
         finally:
             del os.environ["NEON_DATA_API_URL"], os.environ["NEON_AUTH_URL"]
+
+    def test_saved_contact_message_is_emailed(self):
+        msg = {"name": "דנה", "contact": "dana@example.com", "message": "שלום"}
+        sent = threading.Event()
+        env = {"NEON_DATA_API_URL": "http://127.0.0.1:1", "NEON_AUTH_URL": "http://127.0.0.1:1"}
+        with mock.patch.dict(os.environ, env), mock.patch.object(server, "as_visitor"), \
+                mock.patch.object(server, "email_contact", side_effect=lambda row: sent.set()):
+            # urlopen is not mocked: the test client uses it too
+            self.assertEqual(self.call("/api/contact", msg)[0], 201)
+            self.assertTrue(sent.wait(2))
 
     def test_contact(self):
         msg = {"name": "דנה", "contact": "dana@example.com", "topic": "bug", "message": "א" * 2000}

@@ -111,4 +111,5 @@ JSON with `ensure_ascii=False` (real Hebrew, not `\u05..` escapes).
 
 Each folder has a `Dockerfile`; deploy as two Railway services, `frontend` (root `/frontend`,
 variables `API_URL`, `NEON_AUTH_URL`) and `backend` (root `/backend`, variables `NEON_DATA_API_URL`, `NEON_AUTH_URL`,
-`ALLOWED_ORIGINS`). `dev` branch → dev environment, `main` → production.
+`ALLOWED_ORIGINS`). Optional backend variables `CONTACT_WEBHOOK_URL` and `CONTACT_WEBHOOK_SECRET` email
+contact messages through `backend/email/contact-mail.gs` (never commit their values). `dev` branch → dev environment, `main` → production.
