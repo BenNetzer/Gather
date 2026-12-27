@@ -47,6 +47,19 @@ python frontend/server.py
 
 **אישור אירוע פרטי:** ב-Neon Console, בעמוד Tables, משנים את `status` מ-`draft` ל-`active`. הודעות מטופס "צרו קשר" נמצאות בטבלה `contact_messages`.
 
+### התראה במייל על הודעות "צרו קשר"
+
+לא חובה. ההודעות נשמרות ב-Neon בכל מקרה.
+
+1. מתחברים ל-Google בחשבון של האפליקציה, נכנסים ל-[script.google.com](https://script.google.com) ופותחים פרויקט חדש.
+2. מחליפים את הקוד בתוכן של `backend/email/contact-mail.gs` ושומרים.
+3. ב-Project Settings, תחת Script Properties, מוסיפים מאפיין בשם `SECRET` עם מחרוזת אקראית ארוכה.
+4. בעורך בוחרים בפונקציה `test`, לוחצים Run ומאשרים את ההרשאה. אמור להגיע מייל בדיקה.
+5. Deploy → New deployment → Web app, עם Execute as: **Me** ו-Who has access: **Anyone**. מעתיקים את הכתובת שמסתיימת ב-`/exec`.
+6. ב-Railway, בשירות `backend` של `production`, מוסיפים `CONTACT_WEBHOOK_URL` (הכתובת) ו-`CONTACT_WEBHOOK_SECRET` (אותה מחרוזת).
+
+לא מכניסים את הכתובת או את המחרוזת לקוד. חשבון Google פרטי שולח עד 100 מיילים ביום.
+
 ## איסוף אירועים
 
 מריצים משורש הריפו:

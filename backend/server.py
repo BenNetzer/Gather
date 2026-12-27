@@ -11,6 +11,8 @@ Environment:
     NEON_DATA_API_URL, NEON_AUTH_URL   both set = Neon mode, otherwise demo mode (data/events.json)
     ALLOWED_ORIGINS                    comma-separated frontend origins allowed by CORS
     PORT                               default 8000
+    CONTACT_WEBHOOK_URL, CONTACT_WEBHOOK_SECRET
+                                       optional: email contact messages through email/contact-mail.gs
 
 The backend holds no database password. It calls the Neon Data API with the visitor's
 (anonymous) or signed-in user's token, so row-level security in neon/schema.sql still applies.
@@ -179,6 +181,23 @@ def as_visitor(path, body=None):
         return data_api(path, anonymous_token(force=True), body)
 
 
+def email_contact(row):
+    """Send a saved contact message to the mail script. Failures are only logged: the row is stored."""
+    url = os.environ.get("CONTACT_WEBHOOK_URL", "")
+    secret = os.environ.get("CONTACT_WEBHOOK_SECRET", "")
+    if not url.startswith("https://") or not secret:
+        return
+    data = json.dumps(dict(row, secret=secret), ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as res:
+            answer = res.read(100).strip()
+        if answer != b"ok":
+            print("contact email: the script did not answer ok", file=sys.stderr, flush=True)
+    except (OSError, ValueError) as err:
+        print(f"contact email failed: {type(err).__name__}", file=sys.stderr, flush=True)
+
+
 POST_ROUTES = {"/api/events": ("/events", clean_submission),
                "/api/contact": ("/contact_messages", clean_contact)}
 
@@ -254,6 +273,8 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, ValueError, KeyError) as err:
             self.log_error("insert failed: %r", err)
             return self._send(502, {"error": "upstream error"})
+        if table == "/contact_messages":   # in the background: the visitor does not wait for the mail
+            threading.Thread(target=email_contact, args=(row,), daemon=True).start()
         self._send(201, {"demo": False})
 
 
