@@ -112,7 +112,7 @@ html:is([data-a11y-text="150"], [data-a11y-text="200"])
   --e1: none; --e2: none; --e3: none;
   color-scheme: dark;
 }
-.a11y-contrast :is(.contact-card, .badge, .card, .panel, .map-card, .btn, .pill, .segmented, .quick-chip, .choice-tile, input, textarea) {
+.a11y-contrast :is(.badge, .card, .panel, .map-card, .btn, .pill, .segmented, .quick-chip, .choice-tile, input, textarea) {
   border: 1px solid currentColor;
 }
 
