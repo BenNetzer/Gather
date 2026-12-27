@@ -24,6 +24,7 @@
     filter: null,
     freeOnly: false,
     query: "",
+    venue: "",
     filterBeforeSearch: null,
     view: store.get("gather_view") || "list",
     map: null,
@@ -90,7 +91,7 @@
   }
 
   function inFilter(filter, now) {
-    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free) && matchesQuery(e));
+    return upcoming(now).filter((e) => D.inRange(e, filter, now) && (!state.freeOnly || e.is_free) && matchesQuery(e) && (!state.venue || e.venue_name === state.venue));
   }
 
   function visible() {
@@ -122,6 +123,14 @@
 
   function placeText(ev) {
     return ev.venue_name || ev.address || "";
+  }
+
+  // Only venues that have an upcoming event are offered.
+  function renderVenueOptions() {
+    const names = [...new Set(upcoming(new Date()).map((e) => e.venue_name).filter(Boolean))]
+      .sort((a, b) => a.localeCompare(b, "he"));
+    $("#venue-filter").insertAdjacentHTML("beforeend",
+      names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join(""));
   }
 
   // ---------- default filter ----------
@@ -885,6 +894,15 @@
       }
       renderMain();
     });
+    // A venue choice covers all upcoming events, so it does not open on an empty range.
+    $("#venue-filter").addEventListener("change", (e) => {
+      state.venue = e.target.value;
+      if (state.venue) {
+        state.filter = "upcoming";
+        state.filterBeforeSearch = null;
+      }
+      renderMain();
+    });
     $("#free-only").addEventListener("click", () => {
       state.freeOnly = !state.freeOnly;
       renderMain();
@@ -897,6 +915,7 @@
       const [events, venues] = await Promise.all([Data.loadEvents(), Data.loadVenues()]);
       state.events = events;
       state.venues = venues;
+      renderVenueOptions();
     } catch (ex) {
       console.error(ex);
       $("#list").innerHTML = "";
