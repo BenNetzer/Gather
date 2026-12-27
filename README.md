@@ -57,6 +57,12 @@ python frontend/server.py
 
 כדי לפרסם ל-Neon מגדירים `DATABASE_URL` בסביבה או ב-`backend/pipeline/.env` (לא נכנס ל-git). בלעדיו מתעדכן `events.json` בלבד. `make_sample.py` מוסיף אירועי דוגמה, ו-`--clear` מסיר אותם.
 
+### סריקה מ-GitHub (ידנית)
+
+ב-Actions בוחרים **סריקת אירועים** ולוחצים **Run workflow**. הריצה מורידה את המקורות, מחלצת אירועים ובודקת אותם, **בלי לפרסם**. את התוצאות מורידים מעמוד הריצה.
+
+נדרש secret אחד בריפו (Settings → Secrets and variables → Actions), שרק בעל הריפו יכול להוסיף: `CLAUDE_CODE_OAUTH_TOKEN` (מ-`claude setup-token`, על חשבון המנוי) או `ANTHROPIC_API_KEY` (בתשלום לפי שימוש). כל ריצה של כל חבר צוות משתמשת בו.
+
 ## אבטחה
 
 - מבקרים קוראים רק אירועים פעילים, ואף פעם לא את פרטי הקשר של מי שהעלה אירוע.
