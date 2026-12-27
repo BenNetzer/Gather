@@ -41,6 +41,10 @@ create table if not exists public.events (
 create index if not exists events_start_time_idx on public.events (start_time);
 create index if not exists events_status_idx     on public.events (status);
 
+-- Target audiences (see .claude/agents/activity-audience-classifier.md); NULL = not classified.
+alter table public.events add column if not exists audiences text[]
+  check (audiences <@ array['adults', 'students', 'family', 'parents_kids']::text[]);
+
 -- ---------------------------------------------------------------------------
 -- Row Level Security
 -- ---------------------------------------------------------------------------
@@ -74,13 +78,13 @@ grant usage on schema public to anonymous, authenticated;
 -- Read: every column except poster_contact (matches PUBLIC_COLS in server.py).
 grant select (
   id, title, description, start_time, end_time, venue_name, address, lat, lng,
-  source_url, source_name, origin, is_free, price_text, payment_link, status, dedup_key
+  source_url, source_name, origin, is_free, price_text, payment_link, status, dedup_key, audiences
 ) on public.events to anonymous, authenticated;
 
 -- Write: exactly the fields clean_submission() in server.py sends.
 grant insert (
   title, description, start_time, end_time, venue_name, address, lat, lng,
-  is_free, price_text, payment_link, poster_contact, origin, status
+  is_free, price_text, payment_link, poster_contact, origin, status, audiences
 ) on public.events to authenticated;
 
 -- ===========================================================================

@@ -2,6 +2,10 @@
   {
     "id": "sample-0",
     "title": "ערב ג'אם פתוח",
+    "audiences": [
+      "students",
+      "adults"
+    ],
     "description": "",
     "start_time": "2026-12-27T20:30:00+02:00",
     "end_time": null,
@@ -22,6 +26,10 @@
   {
     "id": "sample-1",
     "title": "הקרנת סרט קלאסי",
+    "audiences": [
+      "students",
+      "adults"
+    ],
     "description": "",
     "start_time": "2026-12-27T21:00:00+02:00",
     "end_time": null,
@@ -42,6 +50,9 @@
   {
     "id": "sample-2",
     "title": "הרצאה: היסטוריה של השכונות",
+    "audiences": [
+      "adults"
+    ],
     "description": "",
     "start_time": "2026-12-28T19:00:00+02:00",
     "end_time": null,
@@ -62,6 +73,10 @@
   {
     "id": "sample-3",
     "title": "סדנת צילום רחוב",
+    "audiences": [
+      "family",
+      "students"
+    ],
     "description": "",
     "start_time": "2026-12-29T18:00:00+02:00",
     "end_time": null,
@@ -82,6 +97,7 @@
   {
     "id": "sample-4",
     "title": "תערוכה: פתיחה חגיגית",
+    "audiences": null,
     "description": "",
     "start_time": "2026-12-30T20:00:00+02:00",
     "end_time": null,
@@ -102,6 +118,9 @@
   {
     "id": "sample-5",
     "title": "מסיבת סטודנטים",
+    "audiences": [
+      "students"
+    ],
     "description": "",
     "start_time": "2026-12-31T22:00:00+02:00",
     "end_time": null,
@@ -122,6 +141,9 @@
   {
     "id": "sample-6",
     "title": "מופע סטנדאפ",
+    "audiences": [
+      "adults"
+    ],
     "description": "",
     "start_time": "2026-12-31T19:30:00+02:00",
     "end_time": null,
@@ -142,6 +164,11 @@
   {
     "id": "sample-7",
     "title": "שוק יד שנייה",
+    "audiences": [
+      "family",
+      "students",
+      "adults"
+    ],
     "description": "",
     "start_time": "2027-01-01T10:00:00+02:00",
     "end_time": null,
@@ -162,6 +189,9 @@
   {
     "id": "sample-8",
     "title": "פיקניק מוזיקלי",
+    "audiences": [
+      "family"
+    ],
     "description": "",
     "start_time": "2027-01-01T13:00:00+02:00",
     "end_time": null,
@@ -182,6 +212,10 @@
   {
     "id": "sample-9",
     "title": "הופעה חיה: אינדי מקומי",
+    "audiences": [
+      "students",
+      "adults"
+    ],
     "description": "",
     "start_time": "2027-01-01T21:30:00+02:00",
     "end_time": null,
@@ -202,6 +236,11 @@
   {
     "id": "sample-10",
     "title": "סיור אמנות רחוב",
+    "audiences": [
+      "family",
+      "students",
+      "adults"
+    ],
     "description": "",
     "start_time": "2027-01-02T11:00:00+02:00",
     "end_time": null,
@@ -222,6 +261,10 @@
   {
     "id": "sample-11",
     "title": "ערב שירה פתוח",
+    "audiences": [
+      "students",
+      "adults"
+    ],
     "description": "",
     "start_time": "2027-01-02T20:00:00+02:00",
     "end_time": null,
@@ -242,6 +285,10 @@
   {
     "id": "sample-12",
     "title": "ערב משחקי קופסה",
+    "audiences": [
+      "students",
+      "adults"
+    ],
     "description": "",
     "start_time": "2027-01-03T19:00:00+02:00",
     "end_time": null,
@@ -262,6 +309,9 @@
   {
     "id": "sample-13",
     "title": "קונצרט ג'אז",
+    "audiences": [
+      "adults"
+    ],
     "description": "",
     "start_time": "2027-01-05T20:00:00+02:00",
     "end_time": null,
@@ -282,6 +332,10 @@
   {
     "id": "sample-14",
     "title": "מסיבת גג",
+    "audiences": [
+      "students",
+      "adults"
+    ],
     "description": "",
     "start_time": "2027-01-07T21:00:00+02:00",
     "end_time": null,
@@ -302,6 +356,11 @@
   {
     "id": "sample-15",
     "title": "שוק אוכל וקראפט",
+    "audiences": [
+      "family",
+      "students",
+      "adults"
+    ],
     "description": "",
     "start_time": "2027-01-08T10:00:00+02:00",
     "end_time": null,
