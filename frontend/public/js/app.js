@@ -128,7 +128,9 @@
   function defaultFilter() {
     const now = new Date();
     const todayCount = upcoming(now).filter((e) => D.inRange(e, "today", now)).length;
-    return todayCount > 10 ? "today" : "weekend";
+    if (todayCount > 10) return "today";
+    // A quiet weekend must not leave the first screen empty.
+    return upcoming(now).some((e) => D.inRange(e, "weekend", now)) ? "weekend" : "upcoming";
   }
 
   // Decorative arch (tiles, sun or waves, see style.css). The same event always gets the same one.
