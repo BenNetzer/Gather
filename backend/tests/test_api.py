@@ -32,6 +32,14 @@ class CleanTest(unittest.TestCase):
         self.assertNotIn("id", row)
         self.assertNotIn("user_id", row)
 
+    def test_audiences(self):
+        row = server.clean_submission(submission(audiences=["family", "adults", "family"]))
+        self.assertEqual(row["audiences"], ["adults", "family"])
+        self.assertIsNone(server.clean_submission(submission())["audiences"])
+        for bad in (["seniors"], "adults"):
+            with self.assertRaises(ValueError):
+                server.clean_submission(submission(audiences=bad))
+
     def test_rejects_bad_input(self):
         for bad in ({"title": ""}, {"title": "א" * 121}, {"payment_link": "javascript:alert(1)"},
                     {"start_time": "2020-01-01T10:00:00+02:00"}, {"start_time": "2999-01-01T10:00:00"},

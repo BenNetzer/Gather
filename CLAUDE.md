@@ -47,9 +47,10 @@ Tests: `python backend/tests/test_api.py` and `python -m unittest discover backe
 
 Columns: `id, title, description, start_time, end_time, venue_name, address, lat, lng,
 source_url, source_name, origin, is_free, price_text, payment_link, status, dedup_key,
-poster_contact, created_at`.
+poster_contact, created_at, audiences`.
 
 - `origin`: `collected` (pipeline) | `private` (user-submitted form).
+- `audiences`: `text[]` of `adults` | `students` | `family` | `parents_kids`; NULL = not classified.
 - `status`: `draft` | `active` | `cancelled` | `past`. Only `active` is shown.
 - `dedup_key` = `normalize(title)|YYYY-MM-DD|normalize(venue)` (see `common.dedup_key`), unique.
 - Times are ISO with Israel offset (`+02:00` / `+03:00`, see `common.to_iso`).

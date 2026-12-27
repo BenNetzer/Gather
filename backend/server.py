@@ -31,11 +31,12 @@ DATA = Path(__file__).resolve().parent / "data"
 MAX_BODY = 20_000
 # Must stay in sync with the SELECT grant in neon/schema.sql (never poster_contact).
 PUBLIC_COLS = ("id,title,description,start_time,end_time,venue_name,address,lat,lng,"
-               "source_url,source_name,origin,is_free,price_text,payment_link,status,dedup_key")
+               "source_url,source_name,origin,is_free,price_text,payment_link,status,dedup_key,audiences")
 # field -> max length, for the text fields a visitor may send
 TEXT_FIELDS = {"title": 120, "description": 600, "address": 160, "venue_name": 160,
                "price_text": 40, "payment_link": 500, "poster_contact": 120}
 REQUIRED = ("title", "description", "address", "poster_contact")
+AUDIENCES = ("adults", "students", "family", "parents_kids")
 
 _token_lock = threading.Lock()
 _token = {"value": None, "expires": 0.0}
@@ -134,6 +135,11 @@ def clean_submission(body):
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not -limit <= value <= limit:
             raise ValueError(f"{name}: invalid")
         row[name] = value
+
+    audiences = body.get("audiences") or []
+    if not isinstance(audiences, list) or any(a not in AUDIENCES for a in audiences):
+        raise ValueError("audiences: unknown")
+    row["audiences"] = [a for a in AUDIENCES if a in audiences] or None
 
     row["is_free"] = body.get("is_free") is not False
     row["origin"] = "private"   # never taken from the client
