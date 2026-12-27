@@ -88,10 +88,15 @@
     return t;
   }
 
+  // is_free is null when the source does not state a price: do not claim it is paid.
+  function priceText(ev) {
+    if (ev.is_free) return "כניסה חופשית";
+    return ev.price_text || (ev.is_free === false ? "בתשלום" : "מחיר לא צוין");
+  }
+
   function priceBadge(ev) {
-    return ev.is_free
-      ? '<span class="badge badge-free">כניסה חופשית</span>'
-      : `<span class="badge badge-paid">${esc(ev.price_text || "בתשלום")}</span>`;
+    const cls = ev.is_free ? " badge-free" : ev.is_free === false || ev.price_text ? " badge-paid" : "";
+    return `<span class="badge${cls}">${esc(priceText(ev))}</span>`;
   }
 
   function tagBadges(ev) {
@@ -336,7 +341,7 @@
           <div class="fact">
             <span class="fact-icon${ev.is_free ? " ok" : ""}">${icon("ticket")}</span>
             <div><dt>כניסה</dt>
-              <dd><div class="fact-main">${ev.is_free ? "כניסה חופשית" : esc(ev.price_text || "בתשלום")}</div>
+              <dd><div class="fact-main">${esc(priceText(ev))}</div>
                 ${ev.is_free ? '<div class="fact-sub">בלי כרטיס מראש</div>' : ""}</dd></div>
           </div>
         </dl>
