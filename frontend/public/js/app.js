@@ -79,9 +79,11 @@
     return state.events.filter((e) => D.endOf(e) > now);
   }
 
-  // Case, Hebrew vowel marks and quote characters do not matter when searching.
+  // Case, Hebrew vowel marks and quote characters do not matter when searching, and neither does
+  // a single or double yod / vav ("שניה" finds "שנייה" and the other way round).
   function searchText(s) {
-    return String(s || "").toLowerCase().replace(/[\u0591-\u05BD\u05BF-\u05C7"'`\u05F3\u05F4\u2018\u2019\u201C\u201D]/g, "");
+    return String(s || "").toLowerCase().replace(/[\u0591-\u05BD\u05BF-\u05C7"'`\u05F3\u05F4\u2018\u2019\u201C\u201D]/g, "")
+      .replace(/י{2,}/g, "י").replace(/ו{2,}/g, "ו");
   }
 
   // Every word of the query must appear somewhere in the event.
