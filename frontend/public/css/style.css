@@ -473,6 +473,10 @@ textarea { resize: vertical; min-height: 110px; }
 .nav-cta .icon { width: 20px; height: 20px; }
 .nav-cta .heart { fill: currentColor; stroke: none; }
 .nav-item-cta { color: var(--text); }
+/* The current screen (and a button while pressed): the arch turns white with a blue icon. */
+.bottom-nav .nav-item.active .nav-cta, .bottom-nav .nav-item:active .nav-cta {
+  background: #fff; color: var(--primary); box-shadow: inset 0 0 0 2px var(--primary);
+}
 /* Share is a button, not a screen; four items have to fit a narrow phone. */
 .nav-share { border: 0; background: none; font-family: var(--display); cursor: pointer; }
 /* A long email address must not widen the page when the text is enlarged. */
