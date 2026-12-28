@@ -475,7 +475,9 @@ textarea { resize: vertical; min-height: 110px; }
 .nav-item-cta { color: var(--text); }
 /* Share is a button, not a screen; four items have to fit a narrow phone. */
 .nav-share { border: 0; background: none; font-family: var(--display); cursor: pointer; }
-.bottom-nav .nav-item { flex: 1; min-width: 0; padding-inline: 4px; white-space: nowrap; }
+/* A long email address must not widen the page when the text is enlarged. */
+.statement bdi { overflow-wrap: anywhere; }
+.bottom-nav .nav-item { flex: 1; min-width: 0; padding-inline: 2px; white-space: nowrap; font-size: min(1.0625rem, 4.5vw); }
 
 /* ============ arches and tiles ============ */
 .hero-title, .page-title, .day, .card-title, .panel-head, .fact-main, .done h2, .statement h1, .statement h2,
