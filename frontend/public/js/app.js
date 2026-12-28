@@ -31,7 +31,7 @@
     view: store.get("gather_view") || "list",
     map: null,
     markers: null,
-    selectedId: null,
+    selectedKey: null,
     pickMap: null,
     pickMarker: null,
     picked: null,
@@ -216,23 +216,34 @@
     L.control.zoom({ zoomInTitle: "הגדלת המפה", zoomOutTitle: "הקטנת המפה" }).addTo(map);
   }
 
+  // Events at the same coordinates share one pin.
+  function placeKey(ev) {
+    return `${ev.lat.toFixed(5)},${ev.lng.toFixed(5)}`;
+  }
+
+  function pinName(events) {
+    const ev = events[0];
+    if (events.length === 1) return `${ev.title}, ${D.dayLabel(ev.start_time)}, ${placeText(ev)}`;
+    return `${ev.venue_name || placeText(ev)}, ${events.length} אירועים`;
+  }
+
   // Screen-reader name for a map pin. Leaflet's `alt` only applies to <img> icons, and
   // setIcon() replaces the element, so this is set again whenever the icon changes.
   function labelMarker(m) {
     const el = m.getElement();
-    if (el) el.setAttribute("aria-label", `${m.ev.title}, ${D.dayLabel(m.ev.start_time)}, ${placeText(m.ev)}`);
+    if (el) el.setAttribute("aria-label", pinName(m.events));
   }
 
-  function markerFor(id) {
+  function markerFor(key) {
     let found = null;
-    if (state.markers) state.markers.eachLayer((m) => { if (String(m.ev.id) === id) found = m; });
+    if (state.markers) state.markers.eachLayer((m) => { if (m.key === key) found = m; });
     return found;
   }
 
   // Close the map card and, if focus was inside it, return focus to its pin.
   function closeMapCard() {
     const card = $("#map-card");
-    const pin = markerFor(state.selectedId);
+    const pin = markerFor(state.selectedKey);
     const hadFocus = card.contains(document.activeElement);
     selectOnMap(null);
     const el = pin && pin.getElement();
@@ -255,31 +266,28 @@
       if (!hit) return;
       k.preventDefault();
       k.stopPropagation();
-      selectOnMap(hit.ev, true);
+      selectOnMap(hit, true);
     });
   }
 
-  function pinIcon(ev, selected) {
-    const cls = "pin" + (ev.is_free ? " free" : "") + (selected ? " selected" : "");
+  function pinIcon(events, selected) {
+    const many = events.length > 1;
+    const cls = "pin" + (events.every((e) => e.is_free) ? " free" : "") +
+      (selected ? " selected" : "") + (many ? " many" : "");
     return L.divIcon({
       className: "",
-      html: `<div class="${cls}"><span></span></div>`,
+      html: `<div class="${cls}"><span>${many ? events.length : ""}</span></div>`,
       iconSize: [36, 36],
       iconAnchor: [18, 36],
     });
   }
 
-  // focusCard: move keyboard focus into the card (when the user picked a pin).
-  function selectOnMap(ev, focusCard) {
-    state.selectedId = ev ? String(ev.id) : null;
-    const card = $("#map-card");
-    state.markers.eachLayer((m) => {
-      m.setIcon(pinIcon(m.ev, String(m.ev.id) === state.selectedId));
-      labelMarker(m);
-    });
-    if (!ev) { card.hidden = true; card.innerHTML = ""; return; }
-    card.innerHTML = `
-      <button class="map-card-close" type="button" aria-label="סגירת פרטי האירוע">${icon("close")}</button>
+  const CLOSE_CARD = () =>
+    `<button class="map-card-close" type="button" aria-label="סגירת פרטי האירוע">${icon("close")}</button>`;
+
+  function eventCardHtml(ev) {
+    return `
+      ${CLOSE_CARD()}
       <div class="card-tags">${tagBadges(ev)}</div>
       <div class="card-time" style="margin-top:10px">${icon("clock", "icon-sm")}<span>${esc(D.dayLabel(ev.start_time))} · ${esc(timeText(ev))}</span></div>
       <h3 class="card-title">${esc(ev.title)}</h3>
@@ -287,31 +295,65 @@
       <div class="map-card-actions">
         <a class="btn btn-primary" href="#/event/${encodeURIComponent(ev.id)}">לפרטים ${icon("chevron")}</a>
       </div>`;
+  }
+
+  function placeCardHtml(events) {
+    const ev = events[0];
+    return `
+      ${CLOSE_CARD()}
+      <h3 class="card-title">${esc(ev.venue_name || placeText(ev))} · ${events.length} אירועים</h3>
+      <ul class="map-card-list">${events.map((e) => `
+        <li><a href="#/event/${encodeURIComponent(e.id)}">
+          <span class="card-time">${esc(D.dayLabel(e.start_time))} · ${esc(timeText(e))}</span>
+          <span>${esc(e.title)}</span>
+        </a></li>`).join("")}
+      </ul>`;
+  }
+
+  // marker: the picked pin, or null to close the card.
+  // focusCard: move keyboard focus into the card (when the user picked a pin).
+  function selectOnMap(marker, focusCard) {
+    state.selectedKey = marker ? marker.key : null;
+    const card = $("#map-card");
+    state.markers.eachLayer((m) => {
+      m.setIcon(pinIcon(m.events, m.key === state.selectedKey));
+      labelMarker(m);
+    });
+    if (!marker) { card.hidden = true; card.innerHTML = ""; return; }
+    const { events } = marker;
+    card.innerHTML = events.length === 1 ? eventCardHtml(events[0]) : placeCardHtml(events);
     card.querySelector(".map-card-close").addEventListener("click", closeMapCard);
     card.onkeydown = (k) => { if (k.key === "Escape") closeMapCard(); };
     card.hidden = false;
-    if (focusCard) card.querySelector(".map-card-actions a").focus({ preventScroll: true });
+    if (focusCard) card.querySelector("a").focus({ preventScroll: true });
   }
 
   function renderMap(list) {
     ensureMap();
     state.markers.clearLayers();
-    const pts = [];
-    const stillThere = list.find((e) => String(e.id) === state.selectedId);
+    const places = new Map();
     for (const ev of list) {
       if (typeof ev.lat !== "number" || typeof ev.lng !== "number") continue;
-      const m = L.marker([ev.lat, ev.lng], {
-        icon: pinIcon(ev, String(ev.id) === state.selectedId),
-        title: ev.title,
+      const key = placeKey(ev);
+      if (!places.has(key)) places.set(key, []);
+      places.get(key).push(ev);
+    }
+    const pts = [];
+    for (const [key, events] of places) {
+      const { lat, lng } = events[0];
+      const m = L.marker([lat, lng], {
+        icon: pinIcon(events, key === state.selectedKey),
+        title: pinName(events),
         keyboard: true,
       });
-      m.ev = ev;
-      m.on("click", (e) => { L.DomEvent.stopPropagation(e); selectOnMap(ev, true); });
+      m.key = key;
+      m.events = events;
+      m.on("click", (e) => { L.DomEvent.stopPropagation(e); selectOnMap(m, true); });
       m.addTo(state.markers);
       labelMarker(m);
-      pts.push([ev.lat, ev.lng]);
+      pts.push([lat, lng]);
     }
-    selectOnMap(stillThere || null);
+    selectOnMap(markerFor(state.selectedKey));
     // Leaflet needs a size recalculation after the container is unhidden.
     setTimeout(() => {
       state.map.invalidateSize();
@@ -431,7 +473,7 @@
       const m = L.map("event-map", { zoomControl: false, dragging: false, scrollWheelZoom: false, keyboard: false, attributionControl: true })
         .setView([ev.lat, ev.lng], 16);
       L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(m);
-      L.marker([ev.lat, ev.lng], { icon: pinIcon(ev, false), interactive: false, keyboard: false }).addTo(m);
+      L.marker([ev.lat, ev.lng], { icon: pinIcon([ev], false), interactive: false, keyboard: false }).addTo(m);
     }
     const cal = $("#add-cal");
     if (cal) cal.addEventListener("click", () => downloadIcs(ev));
