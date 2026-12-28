@@ -362,6 +362,46 @@
     }, 0);
   }
 
+  // The filters live in the address, so a link opens the same view: ?area=...&when=upcoming
+  const RANGES = ["today", "week", "weekend", "upcoming"];
+
+  function writeUrl() {
+    const url = new URL(location.href);
+    const values = {
+      q: state.query.trim(), area: state.area, aud: state.audience, free: state.freeOnly ? "1" : "",
+      when: hasFilters() ? state.filter : "",
+    };
+    for (const [key, value] of Object.entries(values)) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    history.replaceState(history.state, "", url);
+  }
+
+  // Unknown values from a hand-edited or outdated link are ignored.
+  function readUrl() {
+    const p = new URLSearchParams(location.search);
+    const has = (selector, attr, value) => $$(selector).some((el) => el[attr] === value);
+    state.query = $("#search").value = (p.get("q") || "").slice(0, 100);
+    if (has("#area-filter option", "value", p.get("area"))) state.area = $("#area-filter").value = p.get("area");
+    if ($$(".aud").some((b) => b.dataset.audience === p.get("aud"))) state.audience = p.get("aud");
+    state.freeOnly = p.get("free") === "1";
+    if (RANGES.includes(p.get("when"))) state.filter = p.get("when");
+  }
+
+  async function shareFilters() {
+    const button = $("#share-filters");
+    try {
+      if (navigator.share) return await navigator.share({ title: document.title, url: location.href });
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "הקישור הועתק";
+    } catch (ex) {
+      if (ex.name === "AbortError") return; // the visitor closed the share sheet
+      button.textContent = "אפשר להעתיק את הקישור משורת הכתובת";
+    }
+    setTimeout(() => { button.textContent = "שיתוף הקישור לסינון"; }, 3000);
+  }
+
   function hasFilters() {
     return !!(state.query.trim() || state.area || state.audience || state.freeOnly);
   }
@@ -380,6 +420,8 @@
 
   function renderMain() {
     $("#clear-filters").hidden = !hasFilters();
+    $("#share-filters").hidden = !hasFilters();
+    writeUrl();
     renderChips();
     const list = visible();
     const notice = $("#notice");
@@ -997,6 +1039,7 @@
       renderMain();
     });
     $("#clear-filters").addEventListener("click", clearFilters);
+    $("#share-filters").addEventListener("click", shareFilters);
     window.addEventListener("hashchange", onNavigate);
     renderContactDetails();
 
@@ -1014,6 +1057,7 @@
       n.hidden = false;
     }
     state.filter = defaultFilter();
+    readUrl();
     initPostForm();
     $("#contact-form").addEventListener("submit", onContactSubmit);
     initAuth();
