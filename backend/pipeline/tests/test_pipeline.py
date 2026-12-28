@@ -87,6 +87,14 @@ class PipelineTest(unittest.TestCase):
             publish.publish_neon([{"dedup_key": "k"}], "postgresql://u:p@host/db")
         self.assertIn("status = case when events.status in ('draft', 'cancelled')", queries[0])
 
+    def test_sync_venues(self):
+        calls = []
+        with mock.patch.object(publish, "_query", lambda url, q, params=(): calls.append(params) or 0):
+            n = publish.sync_venues("postgresql://u:p@host/db")
+        rows = json.loads(calls[0][0])
+        self.assertEqual(len(rows), n)
+        self.assertEqual([r["position"] for r in rows], list(range(n)))
+
     def test_publish_demo(self):
         tmp = Path(tempfile.mkdtemp())
         try:

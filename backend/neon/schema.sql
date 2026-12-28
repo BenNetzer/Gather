@@ -120,3 +120,32 @@ revoke all on public.contact_messages from public, anonymous, authenticated;
 
 -- Write: exactly the fields clean_contact() in server.py sends.
 grant insert (name, contact, topic, message) on public.contact_messages to anonymous, authenticated;
+
+-- ===========================================================================
+-- Known venues: exact address and coordinates per venue.
+--   Edited in backend/data/venues.json; pipeline/publish.py copies it here on every run,
+--   so do not edit the rows in the Console.
+--   visitors: SELECT only. No INSERT / UPDATE / DELETE.
+-- ===========================================================================
+create table if not exists public.venues (
+  name     text             primary key check (char_length(name) between 1 and 160),
+  aliases  text[]           not null default '{}',
+  address  text,
+  lat      double precision not null check (lat between -90 and 90),
+  lng      double precision not null check (lng between -180 and 180),
+  position integer          not null default 1000  -- order in the file; the form's quick picks use it
+);
+
+alter table public.venues enable row level security;
+
+drop policy if exists "public reads venues" on public.venues;
+
+create policy "public reads venues"
+  on public.venues
+  for select
+  to anonymous, authenticated
+  using (true);
+
+revoke all on public.venues from public, anonymous, authenticated;
+
+grant select on public.venues to anonymous, authenticated;

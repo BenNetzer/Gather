@@ -91,6 +91,18 @@ def load_events():
     return as_visitor(path)
 
 
+def load_venues():
+    """Known venues from Neon; the file in demo mode, or if the table is missing or empty."""
+    if neon_mode():
+        try:
+            rows = as_visitor("/venues?select=name,aliases,address,lat,lng&order=position.asc,name.asc")
+            if rows:
+                return rows
+        except (OSError, ValueError, KeyError) as err:
+            print(f"venues from Neon failed: {type(err).__name__}", file=sys.stderr, flush=True)
+    return json.loads((DATA / "venues.json").read_text(encoding="utf-8-sig"))
+
+
 def _parse_time(value):
     if not isinstance(value, str):
         return None
@@ -233,7 +245,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/events":
                 self._send(200, load_events())
             elif path == "/api/venues":
-                self._send(200, json.loads((DATA / "venues.json").read_text(encoding="utf-8-sig")))
+                self._send(200, load_venues())
             else:
                 self._send(404, {"error": "not found"})
         except (OSError, ValueError, KeyError) as err:   # URLError/HTTPError are OSErrors
