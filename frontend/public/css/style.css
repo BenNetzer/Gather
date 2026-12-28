@@ -204,6 +204,10 @@ main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; }
 .search select { flex: 1 1 160px; min-height: 48px; border-radius: var(--r-full); padding-inline: 18px; }
 .search input { flex: 3 1 220px; width: auto; min-height: 48px; border-radius: var(--r-full); padding-inline: 18px; }
 
+.filter-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px; }
+.text-btn { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--primary-text); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.text-btn[hidden] { display: none; }
+
 .notice {
   display: flex; gap: 10px; align-items: flex-start;
   background: var(--amber-soft); color: var(--text);
