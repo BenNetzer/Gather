@@ -389,6 +389,16 @@
     if (RANGES.includes(p.get("when"))) state.filter = p.get("when");
   }
 
+  // The neighborhood chosen last time. A link that carries its own filters wins over it.
+  function restoreArea() {
+    const params = new URLSearchParams(location.search);
+    if (["q", "area", "aud", "free", "when"].some((key) => params.has(key))) return;
+    const saved = store.get("gather_area");
+    if (!$$("#area-filter option").some((o) => o.value && o.value === saved)) return;
+    state.area = $("#area-filter").value = saved;
+    state.filter = "upcoming";
+  }
+
   async function sharePage() {
     const label = $("#share-label");
     try {
@@ -410,6 +420,7 @@
   function clearFilters() {
     state.query = $("#search").value = "";
     state.area = $("#area-filter").value = "";
+    store.set("gather_area", "");
     state.audience = "";
     state.freeOnly = false;
     state.filterBeforeSearch = null;
@@ -1039,6 +1050,7 @@
     // A neighborhood choice covers all upcoming events, so it does not open on an empty range.
     $("#area-filter").addEventListener("change", (e) => {
       state.area = e.target.value;
+      store.set("gather_area", state.area);
       if (state.area) {
         state.filter = "upcoming";
         state.filterBeforeSearch = null;
@@ -1073,6 +1085,7 @@
       n.hidden = false;
     }
     state.filter = defaultFilter();
+    restoreArea(); // before readUrl: it checks the address as the visitor opened it
     readUrl();
     initPostForm();
     $("#contact-form").addEventListener("submit", onContactSubmit);
