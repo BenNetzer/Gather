@@ -204,6 +204,10 @@ main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; }
 .search select { flex: 1 1 160px; min-height: 48px; border-radius: var(--r-full); padding-inline: 18px; }
 .search input { flex: 3 1 220px; width: auto; min-height: 48px; border-radius: var(--r-full); padding-inline: 18px; }
 
+.filter-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px; }
+.text-btn { min-height: 40px; padding: 0 4px; border: 0; background: none; color: var(--primary-text); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.text-btn[hidden] { display: none; }
+
 .notice {
   display: flex; gap: 10px; align-items: flex-start;
   background: var(--amber-soft); color: var(--text);
@@ -469,6 +473,9 @@ textarea { resize: vertical; min-height: 110px; }
 .nav-cta .icon { width: 20px; height: 20px; }
 .nav-cta .heart { fill: currentColor; stroke: none; }
 .nav-item-cta { color: var(--text); }
+/* Share is a button, not a screen; four items have to fit a narrow phone. */
+.nav-share { border: 0; background: none; font-family: var(--display); cursor: pointer; }
+.bottom-nav .nav-item { flex: 1; min-width: 0; padding-inline: 4px; white-space: nowrap; }
 
 /* ============ arches and tiles ============ */
 .hero-title, .page-title, .day, .card-title, .panel-head, .fact-main, .done h2, .statement h1, .statement h2,
