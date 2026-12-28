@@ -38,7 +38,7 @@ Tests: `python backend/tests/test_api.py` and `python -m unittest discover backe
 | `frontend/public/js/dates.js`, `app.js`, `a11y.js` | Date helpers; UI, filters, map, forms, router; accessibility menu |
 | `frontend/public/js/contact-info.js` | Contact shown on the contact page and in the accessibility statement |
 | `backend/server.py` | `/health`, `GET /api/events`, `GET /api/venues`, `POST /api/events`, `POST /api/contact` |
-| `backend/data/` | `events.json` (demo mode), `venues.json` (`name`, `aliases`, `address`, `lat`, `lng`) |
+| `backend/data/` | `events.json` (demo mode), `venues.json` (`name`, `aliases`, `address`, `lat`, `lng`; copied to the Neon `venues` table by `publish.py`, read-only for visitors) |
 | `backend/neon/schema.sql` | `events` and `contact_messages` tables, RLS policies, column grants |
 | `backend/pipeline/` | `sources.json`, `fetch.py`, `run.py`, `common.py`, `process.py`, `publish.py`, `make_sample.py`; output in `pipeline/out/` (ignored by git) |
 | `.claude/commands/collect.md` | `/collect [date] [source ids]`: extraction step, reads page snapshots, writes `pipeline/out/raw-<date>.json` |

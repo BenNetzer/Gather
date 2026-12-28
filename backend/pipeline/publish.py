@@ -161,6 +161,28 @@ def publish_neon(rows, database_url):
     return len(payload), past
 
 
+def sync_venues(database_url, venues_path=DATA / "venues.json"):
+    """Copy data/venues.json into public.venues. A failure only warns: events are already in."""
+    venues = [{"name": v["name"], "aliases": v.get("aliases") or [], "address": v.get("address"),
+               "lat": v["lat"], "lng": v["lng"], "position": i}
+              for i, v in enumerate(read_json(venues_path, []) or [])]
+    if not venues:
+        return 0
+    try:
+        _query(database_url,
+               "insert into public.venues (name, aliases, address, lat, lng, position) "
+               "select name, aliases, address, lat, lng, position "
+               "from jsonb_populate_recordset(null::public.venues, $1::jsonb) "
+               "on conflict (name) do update set aliases = excluded.aliases, "
+               "address = excluded.address, lat = excluded.lat, lng = excluded.lng, "
+               "position = excluded.position",
+               [json.dumps(venues, ensure_ascii=False)])
+    except SystemExit as err:
+        print(f"  warning: venues not synced (run neon/schema.sql?): {err}")
+        return 0
+    return len(venues)
+
+
 def main(argv=None):
     utf8_stdout()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -201,6 +223,7 @@ def main(argv=None):
         n, past = publish_neon(rows, database_url)
         summary.update(updated=n, past=past)
         print(f"Upserted {n} rows to Neon; marked {past} past.")
+        print(f"Synced {sync_venues(database_url)} venues to Neon.")
     else:
         added, updated, past = publish_demo(rows, a.events)
         summary.update(added=added, updated=updated, past=past)
