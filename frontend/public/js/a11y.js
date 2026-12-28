@@ -68,6 +68,8 @@
       dialog.showModal();
     });
     $("#a11y-close").addEventListener("click", () => dialog.close());
+    // The link changes the screen behind the dialog, so the dialog has to get out of the way.
+    $("#a11y-statement-link").addEventListener("click", () => dialog.close());
 
     // The URL hash belongs to the router, so the skip link moves focus without changing it.
     $(".skip-link").addEventListener("click", (e) => {
