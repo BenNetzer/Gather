@@ -117,6 +117,45 @@ jobs:
           path: backend/pipeline/out/pages/state.json
           key: collect-state-${{ github.run_id }}
 
+      # Private events that wait for approval get a uniform wording; they stay drafts.
+      - name: Find drafts to reword
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          python3 backend/pipeline/polish.py fetch
+          echo "DRAFTS=$(jq length backend/pipeline/out/polish/in.json)" >> "$GITHUB_ENV"
+
+      # No DATABASE_URL here: this step reads text that members of the public wrote.
+      - name: Reword drafts
+        if: ${{ !cancelled() && env.DRAFTS > 0 }}
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          claude -p "/polish-descriptions" \
+            --model sonnet \
+            --max-turns 20 \
+            --permission-mode default \
+            --tools "Read,Write" \
+            --allowedTools "Edit(backend/pipeline/out/polish/**)" \
+            > /dev/null
+
+      - name: Save reworded drafts
+        if: ${{ !cancelled() && env.DRAFTS > 0 }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python3 backend/pipeline/polish.py apply
+
+      # What people submitted does not belong in the downloadable run files.
+      - name: Remove draft texts
+        if: always()
+        run: rm -rf backend/pipeline/out/polish
+
       - name: Summary
         if: always()
         run: |
