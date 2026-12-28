@@ -389,17 +389,17 @@
     if (RANGES.includes(p.get("when"))) state.filter = p.get("when");
   }
 
-  async function shareFilters() {
-    const button = $("#share-filters");
+  async function sharePage() {
+    const label = $("#share-label");
     try {
       if (navigator.share) return await navigator.share({ title: document.title, url: location.href });
       await navigator.clipboard.writeText(location.href);
-      button.textContent = "הקישור הועתק";
+      label.textContent = "הקישור הועתק";
     } catch (ex) {
       if (ex.name === "AbortError") return; // the visitor closed the share sheet
-      button.textContent = "אפשר להעתיק את הקישור משורת הכתובת";
+      label.textContent = "לא הועתק";
     }
-    setTimeout(() => { button.textContent = "שיתוף הקישור לסינון"; }, 3000);
+    setTimeout(() => { label.textContent = "שיתוף"; }, 3000);
   }
 
   function hasFilters() {
@@ -420,7 +420,6 @@
 
   function renderMain() {
     $("#clear-filters").hidden = !hasFilters();
-    $("#share-filters").hidden = !hasFilters();
     writeUrl();
     renderChips();
     const list = visible();
@@ -939,7 +938,7 @@
     $$(".screen").forEach((s) => { s.hidden = s.id !== id; });
     $("#brand-section").textContent = SECTIONS[id] || "";
     $("#topbar-back").hidden = id !== "screen-event";
-    $$(".nav-item").forEach((a) => {
+    $$("a.nav-item").forEach((a) => {
       const own = { post: "screen-post", contact: "screen-contact" }[a.dataset.nav];
       const on = own ? own === id : id !== "screen-post" && id !== "screen-contact";
       a.classList.toggle("active", on);
@@ -1039,7 +1038,7 @@
       renderMain();
     });
     $("#clear-filters").addEventListener("click", clearFilters);
-    $("#share-filters").addEventListener("click", shareFilters);
+    $("#share-page").addEventListener("click", sharePage);
     window.addEventListener("hashchange", onNavigate);
     renderContactDetails();
 
