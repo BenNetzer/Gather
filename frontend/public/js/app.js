@@ -362,7 +362,24 @@
     }, 0);
   }
 
+  function hasFilters() {
+    return !!(state.query.trim() || state.area || state.audience || state.freeOnly);
+  }
+
+  // Back to what a first visit shows: no search, neighborhood, audience or price filter.
+  function clearFilters() {
+    state.query = $("#search").value = "";
+    state.area = $("#area-filter").value = "";
+    state.audience = "";
+    state.freeOnly = false;
+    state.filterBeforeSearch = null;
+    state.filter = defaultFilter();
+    renderMain();
+    $("#search").focus({ preventScroll: true }); // the button that had focus is now hidden
+  }
+
   function renderMain() {
+    $("#clear-filters").hidden = !hasFilters();
     renderChips();
     const list = visible();
     const notice = $("#notice");
@@ -979,6 +996,7 @@
       state.freeOnly = !state.freeOnly;
       renderMain();
     });
+    $("#clear-filters").addEventListener("click", clearFilters);
     window.addEventListener("hashchange", onNavigate);
     renderContactDetails();
 
