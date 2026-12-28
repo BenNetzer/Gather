@@ -418,6 +418,20 @@
     $("#search").focus({ preventScroll: true }); // the button that had focus is now hidden
   }
 
+  // Widen the dates first and keep what the visitor chose; drop the rest only if still empty.
+  function showAll() {
+    state.filter = "upcoming";
+    state.filterBeforeSearch = null;
+    if (!visible().length) {
+      state.query = $("#search").value = "";
+      state.area = $("#area-filter").value = "";
+      state.audience = "";
+      state.freeOnly = false;
+    }
+    renderMain();
+    $("#search").focus({ preventScroll: true }); // the button that had focus is now hidden
+  }
+
   function renderMain() {
     $("#clear-filters").hidden = !hasFilters();
     writeUrl();
@@ -436,6 +450,8 @@
     } else {
       notice.hidden = true;
     }
+    // Offered only on an empty screen that the button can fill.
+    $("#show-all").hidden = !!list.length || !upcoming(new Date()).length;
     $("#results-status").textContent = !list.length ? notice.textContent
       : list.length === 1 ? "מוצג אירוע אחד" : `מוצגים ${list.length} אירועים`;
     const isMap = state.view === "map";
@@ -1039,6 +1055,7 @@
     });
     $("#clear-filters").addEventListener("click", clearFilters);
     $("#share-page").addEventListener("click", sharePage);
+    $("#show-all").addEventListener("click", showAll);
     window.addEventListener("hashchange", onNavigate);
     renderContactDetails();
 
