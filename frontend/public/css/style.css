@@ -473,6 +473,9 @@ textarea { resize: vertical; min-height: 110px; }
 .nav-cta .icon { width: 20px; height: 20px; }
 .nav-cta .heart { fill: currentColor; stroke: none; }
 .nav-item-cta { color: var(--text); }
+/* Share is a button, not a screen; four items have to fit a narrow phone. */
+.nav-share { border: 0; background: none; font-family: var(--display); cursor: pointer; }
+.bottom-nav .nav-item { flex: 1; min-width: 0; padding-inline: 4px; white-space: nowrap; }
 
 /* ============ arches and tiles ============ */
 .hero-title, .page-title, .day, .card-title, .panel-head, .fact-main, .done h2, .statement h1, .statement h2,
