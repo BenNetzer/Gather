@@ -267,7 +267,8 @@ main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; }
   min-height: 320px;
   border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
 }
-.leaflet-container { font: inherit; background: var(--surface-low); }
+/* isolation keeps Leaflet's own z-indexes (up to 1000) below the sticky header and filters. */
+.leaflet-container { font: inherit; background: var(--surface-low); isolation: isolate; }
 .leaflet-control-zoom a { color: var(--text) !important; }
 .pin {
   display: grid; place-items: center; width: 36px; height: 36px;
@@ -277,6 +278,10 @@ main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; }
 .pin span { width: 10px; height: 10px; border-radius: 50%; background: #fff; }
 .pin.free { background: var(--olive-bright); }
 .pin.selected { background: var(--inverse); }
+.pin.many span {
+  display: grid; place-items: center; width: 22px; height: 22px;
+  transform: rotate(45deg); color: #1b1b1b; font-size: 0.75rem; font-weight: 700; line-height: 1;
+}
 .map-card {
   position: absolute; z-index: 800;
   inset-inline: 12px; bottom: 12px;
@@ -292,6 +297,9 @@ main { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; }
 .map-card .card-title { font-size: 1.0625rem; line-height: 1.375rem; margin: 4px 0 2px; padding-inline-end: 32px; }
 .map-card-actions { display: flex; gap: 8px; margin-top: 12px; }
 .map-card-actions .btn-primary { flex: 1; }
+.map-card:not([hidden]) { display: flex; flex-direction: column; max-height: min(360px, calc(100% - 24px)); }
+.map-card-list { list-style: none; margin: 8px 0 0; padding: 0; overflow-y: auto; min-height: 0; }
+.map-card-list a { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; color: inherit; text-decoration: none; border-top: 1px solid var(--line); }
 
 /* ---------- event page ---------- */
 .back {
