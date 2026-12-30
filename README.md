@@ -47,6 +47,8 @@ python frontend/server.py
 
 **אישור אירוע פרטי:** ב-Neon Console, בעמוד Tables, משנים את `status` מ-`draft` ל-`active`. הודעות מטופס "צרו קשר" נמצאות בטבלה `contact_messages`.
 
+**ניסוח אחיד:** בריצה היומית Claude מנסח מחדש את התיאור של טיוטות פרטיות (`backend/pipeline/polish.py`). הנוסח החדש נמצא ב-`description` והמקור ב-`original_description`. לפני האישור משווים בין השניים; אם הנוסח לא טוב, מחזירים את המקור ל-`description`. לפני ההפעלה הראשונה מריצים את `backend/neon/schema.sql` כדי להוסיף את העמודה.
+
 ### התראה במייל על הודעות "צרו קשר"
 
 לא חובה. ההודעות נשמרות ב-Neon בכל מקרה.

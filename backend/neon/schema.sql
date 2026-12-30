@@ -45,6 +45,10 @@ create index if not exists events_status_idx     on public.events (status);
 alter table public.events add column if not exists audiences text[]
   check (audiences <@ array['adults', 'students', 'family', 'parents_kids']::text[]);
 
+-- What the poster of a private event wrote, before pipeline/polish.py reworded the draft.
+-- Not granted to the site's roles below, so only the team sees it.
+alter table public.events add column if not exists original_description text;
+
 -- ---------------------------------------------------------------------------
 -- Row Level Security
 -- ---------------------------------------------------------------------------

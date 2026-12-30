@@ -122,14 +122,19 @@ def publish_demo(rows, events_path, now=None):
 # Neon mode
 # ---------------------------------------------------------------------------
 def _query(database_url, query, params=()):
-    """Run one statement over Neon's HTTP endpoint; returns the number of affected rows."""
+    """Run one statement; returns the number of affected rows."""
+    return _sql(database_url, query, params).get("rowCount") or 0
+
+
+def _sql(database_url, query, params=()):
+    """Run one statement over Neon's HTTP endpoint; returns the decoded response."""
     host = urllib.parse.urlsplit(database_url).hostname
     body = json.dumps({"query": query, "params": list(params)}, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(f"https://{host}/sql", data=body, method="POST", headers={
         "Content-Type": "application/json", "Neon-Connection-String": database_url})
     try:
         with urllib.request.urlopen(req, timeout=30) as res:
-            return json.loads(res.read().decode("utf-8")).get("rowCount") or 0
+            return json.loads(res.read().decode("utf-8"))
     except urllib.error.HTTPError as err:
         raise SystemExit(f"Neon {err.code}: {err.read().decode('utf-8', 'replace')}")
 
