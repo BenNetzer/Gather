@@ -1,9 +1,10 @@
-// A few seconds of brand intro on a visitor's first entry to the home screen. Add ?intro to replay.
+// A few seconds of brand intro each time a visitor enters the site. Add ?intro to replay.
 (function () {
   const KEY = "gather_intro_seen";
   const replay = new URLSearchParams(location.search).has("intro");
   let seen = false;
-  try { seen = !!localStorage.getItem(KEY); } catch (e) { /* storage blocked: show it */ }
+  // sessionStorage lasts as long as the tab: a refresh or a return from Google sign-in does not replay it.
+  try { seen = !!sessionStorage.getItem(KEY); } catch (e) { /* storage blocked: show it */ }
   // A link to a specific screen (an event, the contact form) goes straight there.
   if ((seen && !replay) || !["", "#", "#/"].includes(location.hash)) return;
   if (!window.HTMLDialogElement) return;
@@ -35,7 +36,7 @@
   dialog.querySelector(".intro-go").addEventListener("click", close);
   document.body.appendChild(dialog);
   dialog.showModal();
-  try { localStorage.setItem(KEY, "1"); } catch (e) { /* ignore */ }
+  try { sessionStorage.setItem(KEY, "1"); } catch (e) { /* ignore */ }
   // With reduced motion nothing moves or closes by itself.
   if (!still) timer = setTimeout(close, 7500);
 })();
